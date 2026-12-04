@@ -47,6 +47,19 @@ def handle(message, channel):
         Path(p['pid_file']).write_text(str(child.pid))
         channel.send('progress',{'child_pid':child.pid})
         if not p.get('exit_parent'):time.sleep(60)
+    elif mode in ('detached_child','double_fork'):
+        if mode=='detached_child':
+            child=subprocess.Popen([sys.executable,'-u','-c',
+                'import os,time;from pathlib import Path;Path('+repr(p['pid_file'])+').write_text(str(os.getpid()));time.sleep(60)'],
+                start_new_session=True)
+        else:
+            source="""import os,time\nfrom pathlib import Path\nif os.fork():os._exit(0)\nos.setsid()\nif os.fork():os._exit(0)\nPath(%r).write_text(str(os.getpid()))\ntime.sleep(60)\n"""%p['pid_file']
+            child=subprocess.Popen([sys.executable,'-u','-c',source])
+        deadline=time.monotonic()+3
+        while not Path(p['pid_file']).exists() and time.monotonic()<deadline:time.sleep(.01)
+        child_pid=int(Path(p['pid_file']).read_text())
+        channel.send('progress',{'child_pid':child_pid})
+        if not p.get('exit_parent'):time.sleep(60)
     elif mode=='error':raise ValueError('private-error-text')
     elif mode=='exit':os._exit(7)
     elif mode=='terminal_then_hang':
@@ -310,6 +323,26 @@ with socket.create_connection(('127.0.0.1',int(sys.argv[-1]))) as rogue:
             event=self.terminal(manager,identity)
             self.assertEqual(event.message['status'],'cancelled')
             self.assertFalse(alive(child),'Terminal cancellation preceded descendant exit')
+
+    @unittest.skipUnless(sys.platform.startswith('linux'),'Linux subreaper and pidfd ownership')
+    def test_cancel_kills_new_session_and_double_fork_descendants(self):
+        manager=self.manager()
+        for mode in ('detached_child','double_fork'):
+            with self.subTest(mode=mode):
+                pid_file=self.root/f'{mode}.pid'
+                identity=self.submit(manager,payload={'mode':mode,'pid_file':str(pid_file)})
+                self.wait(manager,lambda e:e.message['request_id']==identity and 'child_pid' in e.message['payload'])
+                child=int(pid_file.read_text());self.assertTrue(alive(child))
+                manager.cancel(identity);event=self.terminal(manager,identity)
+                self.assertEqual(event.message['status'],'cancelled');self.assertFalse(alive(child))
+
+    @unittest.skipUnless(sys.platform.startswith('linux'),'Linux subreaper and pidfd ownership')
+    def test_normal_exit_cleans_detached_descendant_before_completion(self):
+        manager=self.manager();pid_file=self.root/'detached-exit.pid'
+        identity=self.submit(manager,payload={'mode':'detached_child','pid_file':str(pid_file),'exit_parent':True})
+        event=self.terminal(manager,identity)
+        self.assertEqual(event.message['status'],'completed')
+        self.assertFalse(alive(int(pid_file.read_text())))
 
     def test_close_cancels_running_and_queued_jobs(self):
         manager=self.manager(limits=WorkerLimits(max_workers=1))

@@ -85,7 +85,7 @@ class ProcessSession:
             import pty
             master,slave=pty.openpty();self.master=master
             try:
-                self.process=subprocess.Popen([sys.executable,str(Path(__file__).with_name('pty_launcher.py')),*list(argv)],cwd=cwd,env=environment,stdin=slave,stdout=slave,stderr=slave,start_new_session=True,close_fds=True)
+                self.process=spawn_owned([sys.executable,str(Path(__file__).with_name('pty_launcher.py')),*list(argv)],cwd=cwd,env=environment,stdin=slave,stdout=slave,stderr=slave,start_new_session=True,close_fds=True)
             except BaseException:
                 os.close(master);self.master=None;raise
             finally:os.close(slave)
@@ -96,7 +96,7 @@ class ProcessSession:
             self.process=spawn_owned(list(argv),cwd=cwd,env=environment,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,**flags)
             self.backend='pipes'
             threading.Thread(target=self._read_pipe,daemon=True).start()
-        self.pid=self.process.pid
+        self.pid=getattr(self.process,'_expert_target_pid',self.process.pid)
         threading.Thread(target=self._wait,daemon=True).start()
         return self.pid
 

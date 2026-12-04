@@ -181,7 +181,7 @@ class Kernel:
         if self.state not in ('busy', 'input'):
             return False
         if os.name != 'nt':
-            os.kill(self.process.pid, signal.SIGINT)
+            self.process.send_signal(signal.SIGINT)
         else:
             self.send({'op':'interrupt'})
             if self.state == 'input':
