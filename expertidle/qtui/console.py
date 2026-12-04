@@ -12,9 +12,12 @@ from .design import C, Button, code_font
 from .editor import Highlighter, Completion
 from .effects import MotionBand, SessionStatus, TrafficBand
 from ..console_logic import enter_action, next_indent, align_clause, History, strip_prompts, bracket_pairs
+from ..profile_json import JsonLimits, load_json, quarantine
 from ..syntax import spans, python_offset, qt_offset
 from ..storage import atomic_write
 
+CONSOLE_JSON_LIMITS = JsonLimits(max_bytes=800000, max_depth=12, max_nodes=2048,
+                                 max_string_bytes=800000)
 
 class PromptGutter(QWidget):
     def __init__(self, editor):
@@ -420,10 +423,20 @@ class Console(QWidget):
     def restore_session(self):
         if not self.session_path: return
         try:
-            if self.session_path.stat().st_size>800000: return
-            data=json.loads(self.session_path.read_text(encoding='utf-8'))
-            self.input.history_model=History(data.get('history',[]))
-            if isinstance(data.get('draft'),str): self.input.load_draft(data['draft'][:200000])
-        except (OSError,ValueError,AttributeError,TypeError): pass
+            data=load_json(self.session_path,CONSOLE_JSON_LIMITS)
+            if type(data) is not dict or data.get('schema') != 1:raise ValueError('Invalid console session.')
+            history=data.get('history',[]);draft=data.get('draft','')
+            if (type(history) is not list or len(history)>300 or
+                    any(type(value) is not str for value in history) or
+                    sum(len(value.encode('utf-8')) for value in history)>256000 or
+                    type(draft) is not str or len(draft)>200000):
+                raise ValueError('Invalid console session.')
+            self.input.history_model=History(history)
+            self.input.load_draft(draft)
+        except FileNotFoundError: pass
+        except ValueError:
+            try: quarantine(self.session_path)
+            except (OSError,ValueError): pass
+        except OSError: pass
     def shutdown(self):
         self.persist_timer.stop(); self.save_session(); self.input.highlight_timer.stop(); self.input.completion.hide(); self.output.folding.timer.stop()

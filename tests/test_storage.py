@@ -1,7 +1,9 @@
 from pathlib import Path
+import os
 import tempfile
 import unittest
-from expertidle.storage import TextFile, FileChangedError, Settings, atomic_write, MAX_FILE_BYTES
+from expertidle.storage import TextFile, FileChangedError, Settings, atomic_write, MAX_FILE_BYTES, SETTINGS_JSON_LIMITS
+from expertidle.profile_json import JsonLimits, load_json
 
 class StorageTests(unittest.TestCase):
     def setUp(self):
@@ -47,6 +49,30 @@ class StorageTests(unittest.TestCase):
     def test_bad_settings_recover_defaults(self):
         (self.root/'settings.json').write_text('{not json')
         self.assertEqual(Settings(self.root).data['font_size'],13)
+        self.assertFalse((self.root/'settings.json').exists())
+        self.assertEqual(len(list(self.root.glob('settings.invalid-*.json'))),1)
+    def test_settings_reject_resource_shapes_before_filtering(self):
+        for name,raw in (('deep',b'['*30+b'0'+b']'*30),
+                         ('duplicate',b'{"font_size":12,"font_size":20}'),
+                         ('number',b'{"font_size":'+b'1'*(SETTINGS_JSON_LIMITS.max_number_chars+1)+b'}')):
+            with self.subTest(name=name):
+                path=self.root/'settings-0.3.json';path.write_bytes(raw)
+                self.assertEqual(Settings(self.root).data['font_size'],13)
+                self.assertFalse(path.exists())
+    def test_profile_json_bounds_read_and_structure(self):
+        limits=JsonLimits(max_bytes=64,max_depth=3,max_nodes=8,max_string_bytes=8,max_number_chars=4)
+        path=self.root/'profile.json'
+        for raw in (b'x'*65,b'[[[[0]]]]',b'[0,1,2,3,4,5,6,7]',b'{"value":"123456789"}',
+                    b'{"value":12345}',b'{"a":1,"a":2}',b'{"value":NaN}',b'{"value":"\\ud800"}'):
+            with self.subTest(raw=raw):
+                path.write_bytes(raw)
+                with self.assertRaises(ValueError):load_json(path,limits)
+        path.write_bytes(b'{"ok":["x",1]}');self.assertEqual(load_json(path,limits),{'ok':['x',1]})
+        if hasattr(os,'symlink'):
+            target=self.root/'target.json';target.write_text('{}');link=self.root/'link.json'
+            try:link.symlink_to(target)
+            except OSError:return
+            with self.assertRaises(ValueError):load_json(link,limits)
     def test_settings_validate_and_persist(self):
         (self.root/'settings.json').write_text('{"font_size":999,"files":["a.py",null,123],"wrap":"wrong"}')
         s=Settings(self.root);self.assertEqual(s.data['font_size'],28);self.assertEqual(s.data['files'],['a.py']);self.assertFalse(s.data['wrap'])

@@ -81,6 +81,13 @@ class QtShellVisualTests(unittest.TestCase):
         self.input.history_model.add('value=42');self.draft('for i in range(3):\n    ');self.window.console.save_session()
         c=Console(Motion(True),settings=self.window.settings)
         self.assertEqual(c.input.history,['value=42']);self.assertEqual(c.input.toPlainText(),'for i in range(3):\n    ');c.shutdown();c.deleteLater()
+    def test_deep_console_session_is_quarantined(self):
+        settings=Settings(self.root/'malformed-console');settings.directory.mkdir(parents=True)
+        path=settings.directory/'console-session.json';path.write_bytes(b'['*40+b'0'+b']'*40)
+        c=Console(Motion(True),settings=settings)
+        self.assertEqual(c.input.history,[]);self.assertEqual(c.input.toPlainText(),'')
+        self.assertFalse(path.exists());self.assertEqual(len(list(settings.directory.glob('console-session.invalid-*.json'))),1)
+        c.shutdown();c.deleteLater()
     def test_ctrl_c_copies_selection_not_interrupt(self):
         hits=[];w=ConsoleInput();w.interruptRequested.connect(lambda:hits.append(1));w.load_draft('selected');w.selectAll();QTest.keyClick(w,Qt.Key.Key_C,CTRL)
         self.assertEqual(QApplication.clipboard().text(),'selected');self.assertEqual(hits,[])

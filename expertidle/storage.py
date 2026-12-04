@@ -10,9 +10,12 @@ import tempfile
 import tokenize
 from dataclasses import dataclass
 from .qtui.presets import DEFAULT_THEME, DEFAULT_ANIMATION_PRESET
+from .profile_json import JsonLimits, decode_json
 from .profile_storage import ProfileDirectory
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
+SETTINGS_JSON_LIMITS = JsonLimits(max_bytes=4 * 1024 * 1024, max_depth=24,
+                                  max_nodes=100000, max_string_bytes=1024 * 1024)
 
 class FileChangedError(OSError):
     """The on-disk file has changed since it was last read."""
@@ -126,20 +129,30 @@ class Settings:
         self.directory = self.profile.path
         self.path = self.directory / "settings-0.3.json"
         self.data = copy.deepcopy(DEFAULTS)
+        value = None
+        name = self.path.name
         try:
             try:
-                raw = self.profile.read_bytes("settings-0.3.json")
+                raw = self.profile.read_bytes(name, SETTINGS_JSON_LIMITS.max_bytes)
             except FileNotFoundError:
-                raw = self.profile.read_bytes("settings.json")
-            value = json.loads(raw)
-            if isinstance(value, dict):
-                for key, default in DEFAULTS.items():
-                    if key in value and isinstance(value[key], type(default)):
-                        self.data[key] = value[key]
-        except (OSError, ValueError):
+                name = "settings.json"
+                raw = self.profile.read_bytes(name, SETTINGS_JSON_LIMITS.max_bytes)
+            decoded = decode_json(raw, SETTINGS_JSON_LIMITS)
+            if type(decoded) is not dict:
+                raise ValueError('Settings JSON must be an object.')
+            value = decoded
+            for key, default in DEFAULTS.items():
+                if key in value and isinstance(value[key], type(default)):
+                    self.data[key] = value[key]
+        except ValueError:
+            try:
+                self.profile.quarantine(name)
+            except OSError:
+                pass
+        except OSError:
             pass
         # Upgrade only old configurations: preserve file/interpreter settings.
-        if 'value' in locals() and isinstance(value, dict) and value.get("brand_revision", 0) < 2:
+        if value is not None and self.data["brand_revision"] < 2:
             self.data["brand_revision"]=2  # Retain an explicit user theme and accent.
         if self.data["windows_backdrop"] not in ("auto", "acrylic", "mica", "off", "transparent"):self.data["windows_backdrop"]="off"
         self.data["glass_density"] = min(1.0, max(.65, self.data["glass_density"]))
@@ -155,7 +168,7 @@ class Settings:
         from .recent_projects import normalize
         self.data['recent_projects']=normalize(self.data['recent_projects'],legacy=self.data['project'])
         # Existing profiles must not receive a first-run wizard on an update.
-        if 'value' in locals() and isinstance(value,dict) and 'visual_schema' not in value:
+        if value is not None and 'visual_schema' not in value:
             self.data['first_run_complete']=True
         from .visual_settings import validate_tokens,validate_effects,theme_names
         accepted={}

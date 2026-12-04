@@ -78,7 +78,8 @@ class _PosixDirectory:
 
     def _open_regular(self, name: str, flags: int = os.O_RDONLY) -> int:
         name = _entry_name(name)
-        descriptor = os.open(name, flags | self._NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+        descriptor = os.open(name, flags | self._NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+                             | getattr(os, "O_NONBLOCK", 0),
                              dir_fd=self.descriptor)
         try:
             status = os.fstat(descriptor)
@@ -101,10 +102,15 @@ class _PosixDirectory:
             os.close(descriptor)
             return True
 
-    def read_bytes(self, name: str) -> bytes:
+    def read_bytes(self, name: str, maximum: int) -> bytes:
         descriptor = self._open_regular(name)
         with os.fdopen(descriptor, "rb") as stream:
-            return stream.read()
+            if os.fstat(stream.fileno()).st_size > maximum:
+                raise ValueError("Profile file exceeds its byte limit.")
+            data = stream.read(maximum + 1)
+        if len(data) > maximum:
+            raise ValueError("Profile file exceeds its byte limit.")
+        return data
 
     def atomic_write(self, name: str, data: bytes) -> None:
         name = _entry_name(name)
@@ -255,6 +261,8 @@ class _WindowsAPI:
         self.kernel.ReadFile.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_ulong,
                                          ct.POINTER(ct.c_ulong), ct.c_void_p]
         self.kernel.ReadFile.restype = ct.c_int
+        self.kernel.GetFileSizeEx.argtypes = [ct.c_void_p, ct.POINTER(ct.c_longlong)]
+        self.kernel.GetFileSizeEx.restype = ct.c_int
         self.kernel.WriteFile.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_ulong,
                                           ct.POINTER(ct.c_ulong), ct.c_void_p]
         self.kernel.WriteFile.restype = ct.c_int
@@ -397,15 +405,24 @@ class _WindowsAPI:
             if actual != self.current_sid:
                 raise _profile_error("Profile entries must be owned by the current user.", path)
 
-    def read(self, handle: int) -> bytes:
+    def read(self, handle: int, maximum: int) -> bytes:
+        size = ct.c_longlong()
+        if not self.kernel.GetFileSizeEx(handle, ct.byref(size)):
+            raise self._last_error()
+        if size.value > maximum:
+            raise ValueError("Profile file exceeds its byte limit.")
         chunks = []
+        remaining = maximum
+        buffer = ct.create_string_buffer(min(1024 * 1024, maximum + 1))
         while True:
-            buffer = ct.create_string_buffer(1024 * 1024)
             count = ct.c_ulong()
-            if not self.kernel.ReadFile(handle, buffer, len(buffer), ct.byref(count), None):
+            if not self.kernel.ReadFile(handle, buffer, min(len(buffer), remaining + 1), ct.byref(count), None):
                 raise self._last_error()
             if count.value == 0:
                 return b"".join(chunks)
+            remaining -= count.value
+            if remaining < 0:
+                raise ValueError("Profile file exceeds its byte limit.")
             chunks.append(buffer.raw[:count.value])
 
     def write(self, handle: int, data: bytes) -> None:
@@ -545,10 +562,10 @@ class _WindowsDirectory:
         self.api.close(handle)
         return True
 
-    def read_bytes(self, name: str) -> bytes:
+    def read_bytes(self, name: str, maximum: int) -> bytes:
         handle = self._open_regular(name, self.api.GENERIC_READ)
         try:
-            return self.api.read(handle)
+            return self.api.read(handle, maximum)
         finally:
             self.api.close(handle)
 
@@ -635,14 +652,18 @@ class ProfileDirectory:
         name = _entry_name(name)
         return ProfileDirectory(self.path / name, _backend=self._backend.child(name))
 
-    def read_bytes(self, name: str) -> bytes:
-        return self._backend.read_bytes(_entry_name(name))
+    def read_bytes(self, name: str, maximum: int) -> bytes:
+        return self._backend.read_bytes(_entry_name(name), maximum)
 
     def atomic_write(self, name: str, data: bytes) -> None:
         self._backend.atomic_write(_entry_name(name), data)
 
     def replace(self, source: str, target: str) -> None:
         self._backend.replace(_entry_name(source), _entry_name(target))
+
+    def quarantine(self, name: str) -> None:
+        stem, suffix = os.path.splitext(_entry_name(name))
+        self.replace(name, f"{stem}.invalid-{secrets.token_hex(16)}{suffix}")
 
     def unlink(self, name: str, *, missing_ok: bool = False) -> None:
         self._backend.unlink(_entry_name(name), missing_ok=missing_ok)

@@ -1,5 +1,6 @@
 """0.3 core checks. No GUI, no network, no Computer Use."""
 from __future__ import annotations
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -131,6 +132,14 @@ class RecoveryTests(unittest.TestCase):
         second=InstanceLock(self.root);second.close()
     def test_snapshot_count_bound(self):
         with self.assertRaises(ValueError):self.store.save([{'text':'x'}]*101)
+    def test_load_count_bound_quarantines_current_and_uses_previous(self):
+        self.store.save([{'text':'previous'}]);self.store.save([{'text':'current'}])
+        payload={'schema':1,'version':'0.3.0','time':0,'active':0,'documents':[{'text':'x'}]*101}
+        raw=self.store._encode(payload)
+        wrapper={'payload':payload,'sha256':hashlib.sha256(raw).hexdigest()}
+        current=self.store.directory/'session.json';current.write_bytes(self.store._encode(wrapper))
+        self.assertEqual(self.store.load()['documents'][0]['text'],'previous')
+        self.assertFalse(current.exists());self.assertEqual(len(list(self.store.directory.glob('session.invalid-*.json'))),1)
     def test_recovery_survives_process_exit(self):
         script='from expertidle.recovery import RecoveryStore;from pathlib import Path;import os;RecoveryStore(Path('+repr(str(self.root))+')).save([{"text":"survives crash"}]);os._exit(9)'
         process=subprocess.run([sys.executable,'-c',script],cwd=Path(__file__).resolve().parents[1]);self.assertEqual(process.returncode,9);self.assertEqual(self.store.load()['documents'][0]['text'],'survives crash')
