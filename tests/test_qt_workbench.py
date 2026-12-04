@@ -5,9 +5,10 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from PySide6.QtCore import Qt,QPoint
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication,QMessageBox
 from PySide6.QtTest import QTest
 from expertidle.storage import Settings
 from expertidle.documents import Document
@@ -59,6 +60,18 @@ class WorkbenchUI(unittest.TestCase):
         self.w.message('Готово • 0.000 с',notify=False)
         self.assertEqual(len(self.w.notifications.cards),0)
         self.assertIn('Готово',self.w.statusBar().currentMessage())
+    def test_crafted_project_open_does_not_submit_git(self):
+        project=Path(self.temp.name)/'crafted';project.mkdir();(project/'.git').write_text('gitdir: \\\\attacker\\share\\repo\n')
+        with patch.object(self.w.git,'submit') as submit:self.w.set_project(project,save=False);self.w.refresh_git_gutter();submit.assert_not_called()
+        self.assertFalse(self.w._git_trusted);self.assertIn('разрешение',self.w.branch_label.text())
+    def test_git_confirmation_controls_status_and_gutter(self):
+        project=Path(self.temp.name)/'trusted';project.mkdir();path=project/'main.py';path.write_text('value = 1\n');self.w.set_project(project,save=False);editor=self.w.open_path(path);self.w.gutter_timer.stop()
+        with patch.object(self.w.git,'submit',return_value=7) as submit:
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Cancel):self.assertIsNone(self.w.git_refresh())
+            submit.assert_not_called()
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):self.assertEqual(self.w.git_refresh(),7)
+            submit.assert_called_once_with('status',project,scope=str(project),git_generation=self.w._git_generation);submit.reset_mock()
+            self.w.refresh_git_gutter();self.assertEqual(submit.call_args.args[:2],('gutter',project));self.assertEqual(submit.call_args.kwargs['path'],str(path));self.assertEqual(submit.call_args.kwargs['identity'],editor.model.identity)
     def test_find_previous_wrap(self):
         e=self.editor('foo foo');b=self.find();b.navigate(True);self.assertEqual(e.textCursor().selectionStart(),4)
     def test_case_toggle(self):

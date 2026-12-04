@@ -93,6 +93,7 @@ class Window(QMainWindow):
         self.pending_run=None;self.pending_console=None;self.pending_inspection={};self.dap_pending={}
         self.debug_thread=None;self.debug_frame=None;self.debug_started=False;self.debug_launch_data=None;self.debug_init=False
         self._closing=False;self._removing_tab=False;self._restoring=True;self._last_kernel_state='';self._last_error='';self.git_root=None;self.file_index=[]
+        self._git_trusted=False;self._git_generation=0
         from .code_navigation import CodeNavigation
         self.code_navigation=CodeNavigation(self)
         self._gutter_inflight=set();self._gutter_resubmit=False
@@ -715,6 +716,7 @@ class Window(QMainWindow):
         if not self.editors():self.new_file()
     def set_project(self,path,save=True):
         project=Path(path).resolve()
+        self.gutter_timer.stop();self._git_generation+=1;self._git_trusted=False;self._gutter_inflight.clear();self._gutter_resubmit=False
         if self._trace_history is not None:self._trace_history.clear()
         self.project=project
         if self._test_explorer is not None:self._test_explorer.project_changed()
@@ -723,9 +725,8 @@ class Window(QMainWindow):
         self.file_model.setRootPath(str(self.project));self.file_tree.setRootIndex(self.file_model.index(str(self.project)));self.project_label.setText(self.project.name)
         self.terminal.cwd=self.project;self.file_index=[];self._scan_generation+=1;generation=self._scan_generation
         if self.history_dialog is not None:self.history_dialog.close();self.history_dialog=None
-        self.git_root=None;self.branch_status.hide();self.git_files.clear();self.diff.clear();self.branch_label.setText('Проверка репозитория…')
+        self.git_root=None;self.branch_status.hide();self.git_files.clear();self.diff.clear();self.branch_label.setText('Git: требуется разрешение')
         for editor in self.editors():editor.minimap.overview.set_project(str(self.project));editor.set_git_markers({})
-        self.git_refresh()
         def scan():
             try:paths,limited=scan_project(self.project);self.scanFinished.emit((generation,paths,limited))
             except (OSError,RuntimeError):pass
@@ -761,6 +762,7 @@ class Window(QMainWindow):
     def replace_one(self):self.find_bar.replace_current()
     def replace_all(self):self.find_bar.replace_all()
     def show_history(self):
+        if not self.ensure_git_trusted():return
         from .review import HistoryDialog
         if self.history_dialog is not None:self.history_dialog.close()
         self.history_dialog=HistoryDialog(self)
@@ -1148,30 +1150,44 @@ class Window(QMainWindow):
         if not editor or not editor.model.file.path or not self.data.get('git_gutter',True):return
         identity=editor.model.identity
         if identity in self._gutter_inflight:self._gutter_resubmit=True;return
-        self._gutter_inflight.add(identity)
-        self.git.submit('gutter',self.project,path=str(editor.model.file.path),source=editor.toPlainText(),
-                        encoding=editor.model.file.encoding,revision=editor.revision,identity=identity,scope=str(self.project))
-    def git_refresh(self):self.git.submit('status',self.project,scope=str(self.project))
+        request=self.submit_git('gutter',prompt=False,path=str(editor.model.file.path),source=editor.toPlainText(),
+                                encoding=editor.model.file.encoding,revision=editor.revision,identity=identity)
+        if request is not None:self._gutter_inflight.add(identity)
+    def ensure_git_trusted(self):
+        if self._git_trusted:return True
+        answer=QMessageBox.question(self,'Разрешить Git для проекта?',
+            'Git прочитает метаданные проекта с правами текущего пользователя. '
+            'Они могут ссылаться на внешние и сетевые пути. Разрешить Git для текущего проекта?',
+            QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Cancel)
+        if answer!=QMessageBox.StandardButton.Yes:return False
+        self._git_trusted=True;return True
+    def submit_git(self,action,cwd=None,*,prompt=True,**kwargs):
+        if prompt:
+            if not self.ensure_git_trusted():return None
+        elif not self._git_trusted:return None
+        return self.git.submit(action,cwd or self.project,scope=str(self.project),git_generation=self._git_generation,**kwargs)
+    def git_refresh(self):return self.submit_git('status')
     def show_git(self):self.show_dock('git');self.git_refresh()
     def git_selected(self):
         item=self.git_files.currentItem();return item.data(0,Qt.ItemDataRole.UserRole) if item else None
     def git_diff(self,staged=False):
         data=self.git_selected()
-        if data:self.git.submit('diff',self.git_root or self.project,path=data['path'],staged=staged,untracked=data['status']=='??')
+        if data:self.submit_git('diff',self.git_root or self.project,path=data['path'],staged=staged,untracked=data['status']=='??')
     def git_modify(self,action):
         data=self.git_selected()
-        if data:self.git.submit(action,self.git_root or self.project,path=data['path'])
+        if data:self.submit_git(action,self.git_root or self.project,path=data['path'])
     def git_commit(self):
         message=self.commit_message.text().strip()
         if not message:self.message('Введите сообщение коммита.');return
         if QMessageBox.question(self,'Создать коммит','Будет создан коммит из файлов в индексе. Git hooks могут запускать локальный код. Продолжить?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Cancel)==QMessageBox.StandardButton.Yes:
-            self.git.submit('commit',self.git_root or self.project,message=message)
+            self.submit_git('commit',self.git_root or self.project,message=message)
     def receive_git(self,result):
+        if ((result.get('scope') is not None and result['scope']!=str(self.project)) or
+                result.get('git_generation',self._git_generation)!=self._git_generation):
+            self._gutter_inflight.discard(result.get('identity'));return
         if result['action'] in ('history','commit_detail'):
             if self.history_dialog is not None:self.history_dialog.receive(result)
             return
-        if result.get('scope') is not None and result['scope']!=str(self.project):
-            self._gutter_inflight.discard(result.get('identity'));return
         if result['action']=='gutter':
             self._gutter_inflight.discard(result.get('identity'))
             for editor in self.editors():

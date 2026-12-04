@@ -105,7 +105,9 @@ class HistoryDialog(ReviewDialog):
     def load(self):
         if not self.active or self.loading:return
         self.loading=True;self.state.setText('Загрузка локальной истории…');self.more.setEnabled(False)
-        request=self.window.git.submit('history',self.scope,offset=len(self.items),scope=self.scope)
+        request=self.window.submit_git('history',self.scope,prompt=False,offset=len(self.items))
+        if request is None:
+            self.loading=False;self.more.setEnabled(True);self.state.setText('Git не разрешён для текущего проекта.');return
         self.requests.add(request)
     def receive(self,result):
         if not self.active or result.get('scope')!=self.scope or str(self.window.project)!=self.scope:return
@@ -137,4 +139,4 @@ class HistoryDialog(ReviewDialog):
     def select(self,item):
         if item is None or not self.active:return
         self.diff.setPlainText('Загрузка изменений…')
-        self.detail_request=self.window.git.submit('commit_detail',self.scope,oid=item.data(Qt.ItemDataRole.UserRole)['oid'],scope=self.scope)
+        self.detail_request=self.window.submit_git('commit_detail',self.scope,prompt=False,oid=item.data(Qt.ItemDataRole.UserRole)['oid'])
