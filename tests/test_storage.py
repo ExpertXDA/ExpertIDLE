@@ -6,7 +6,11 @@ from expertidle.storage import TextFile, FileChangedError, Settings, atomic_writ
 class StorageTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
-    def tearDown(self):self.temp.cleanup()
+        self.outside_temp=tempfile.TemporaryDirectory();self.outside=Path(self.outside_temp.name)
+    def tearDown(self):self.temp.cleanup();self.outside_temp.cleanup()
+    def symlink(self,target,link,*,directory=False):
+        try:link.symlink_to(target,target_is_directory=directory)
+        except (NotImplementedError,OSError) as exc:self.skipTest('symlinks unavailable: '+str(exc))
     def test_unicode_path_and_content(self):
         path=self.root/'Папка с пробелами'/'пример.py'
         model=TextFile();model.save('print("Привет 🐍")\n',path)
@@ -47,6 +51,16 @@ class StorageTests(unittest.TestCase):
         (self.root/'settings.json').write_text('{"font_size":999,"files":["a.py",null,123],"wrap":"wrong"}')
         s=Settings(self.root);self.assertEqual(s.data['font_size'],28);self.assertEqual(s.data['files'],['a.py']);self.assertFalse(s.data['wrap'])
         s.data['theme']='Midnight';s.save();self.assertEqual(Settings(self.root).data['theme'],'Midnight')
+    def test_settings_symlink_never_overwrites_target(self):
+        target=self.outside/'victim';target.write_bytes(b'keep')
+        self.symlink(target,self.root/'settings-0.3.json')
+        settings=Settings(self.root);settings.data['theme']='Midnight'
+        with self.assertRaises(OSError):settings.save()
+        self.assertEqual(target.read_bytes(),b'keep')
+    def test_profile_directory_symlink_is_rejected(self):
+        target=self.outside/'profile';target.mkdir()
+        link=self.root/'linked-profile';self.symlink(target,link,directory=True)
+        with self.assertRaises(OSError):Settings(link)
     def test_atomic_write_leaves_no_temp(self):
         path=self.root/'a.txt';atomic_write(path,b'one');atomic_write(path,b'two')
         self.assertEqual(path.read_bytes(),b'two');self.assertEqual(list(self.root.iterdir()),[path])

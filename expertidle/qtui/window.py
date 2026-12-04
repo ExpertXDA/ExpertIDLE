@@ -1381,3 +1381,6 @@ class Window(QMainWindow):
         self.console.shutdown();self.kernel.stop();self.stop_debug();self.terminal.close_session();self.analysis.close();self.git.close()
         try:self.snapshots.close()
         except (OSError,TimeoutError):pass
+        finally:
+            self.recovery.close()
+            self.settings.profile.close()

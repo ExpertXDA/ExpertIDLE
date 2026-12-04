@@ -50,8 +50,13 @@ class DocumentsTests(unittest.TestCase):
 
 
 class RecoveryTests(unittest.TestCase):
-    def setUp(self):self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name);self.store=RecoveryStore(self.root)
-    def tearDown(self):self.temp.cleanup()
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name);self.store=RecoveryStore(self.root)
+        self.outside_temp=tempfile.TemporaryDirectory();self.outside=Path(self.outside_temp.name)
+    def tearDown(self):self.store.close();self.temp.cleanup();self.outside_temp.cleanup()
+    def symlink(self,target,link,*,directory=False):
+        try:link.symlink_to(target,target_is_directory=directory)
+        except (NotImplementedError,OSError) as exc:self.skipTest('symlinks unavailable: '+str(exc))
     def test_snapshot_roundtrip(self):
         docs=[Document(text='print("Привет 🐍")').snapshot()];self.store.save(docs);self.assertEqual(self.store.load()['documents'],docs)
     def test_corrupt_current_recovers_previous(self):
@@ -60,6 +65,22 @@ class RecoveryTests(unittest.TestCase):
         self.store.save([{'text':'old'}]);p=self.store.directory/'session.json';data=json.loads(p.read_text());data['payload']['documents'][0]['text']='changed';p.write_text(json.dumps(data));self.assertIsNone(self.store.load());self.assertTrue(self.store.errors)
     def test_corrupt_file_is_not_promoted_to_previous(self):
         self.store.save([{'text':'one'}]);self.store.save([{'text':'two'}]);(self.store.directory/'session.json').write_text('bad');self.store.save([{'text':'three'}]);(self.store.directory/'session.json').write_text('bad');self.assertEqual(self.store.load()['documents'][0]['text'],'one')
+    def test_recovery_directory_symlink_is_rejected(self):
+        profile=self.root/'crafted';profile.mkdir();target=self.outside/'recovery';target.mkdir()
+        self.symlink(target,profile/'recovery-v3',directory=True)
+        with self.assertRaises(OSError):RecoveryStore(profile)
+        self.assertEqual(list(target.iterdir()),[])
+    def test_session_symlink_never_overwrites_target(self):
+        target=self.outside/'victim';target.write_bytes(b'keep')
+        self.symlink(target,self.store.directory/'session.json')
+        with self.assertRaises(OSError):self.store.save([{'text':'new'}])
+        self.assertEqual(target.read_bytes(),b'keep')
+    def test_previous_symlink_never_overwrites_target(self):
+        self.store.save([{'text':'one'}]);target=self.outside/'victim';target.write_bytes(b'keep')
+        self.symlink(target,self.store.directory/'previous.json')
+        with self.assertRaises(OSError):self.store.save([{'text':'two'}])
+        self.assertEqual(target.read_bytes(),b'keep')
+        self.assertEqual(self.store.load()['documents'][0]['text'],'one')
     def test_background_latest_snapshot(self):
         service=SnapshotService(self.store)
         try:

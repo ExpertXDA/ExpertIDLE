@@ -52,9 +52,9 @@ class WorkspaceSession:
                 return
 
             try:
-                source = self.recovery.directory / 'session.json'
-                if source.exists():
-                    source.replace(source.with_name(f'declined-{int(time.time())}.json'))
+                self.recovery.decline_current(f'declined-{int(time.time())}.json')
+            except FileNotFoundError:
+                pass
             except OSError as exc:
                 window.error(exc)
 

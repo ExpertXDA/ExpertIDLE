@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import time
-from .storage import atomic_write
+from .profile_storage import ProfileDirectory
 
 
 class InstanceLock:
@@ -43,10 +43,9 @@ class InstanceLock:
 class RecoveryStore:
     LIMIT = 80 * 1024 * 1024
     def __init__(self, directory: Path):
-        self.directory = directory / 'recovery-v3'
-        self.directory.mkdir(parents=True, exist_ok=True)
-        try: self.directory.chmod(0o700)
-        except OSError: pass
+        self.profile = ProfileDirectory(directory)
+        self.storage = self.profile.child('recovery-v3')
+        self.directory = self.storage.path
         self.errors: list[str] = []
 
     @staticmethod
@@ -61,17 +60,15 @@ class RecoveryStore:
         raw = self._encode(payload)
         if len(raw) > self.LIMIT: raise ValueError('Снимок восстановления превышает 80 МиБ.')
         wrapper = {'payload': payload, 'sha256': hashlib.sha256(raw).hexdigest()}
-        target = self.directory / 'session.json'
-        previous = self.directory / 'previous.json'
-        if target.is_file():
-            # Preserve the last *valid* generation, not an already corrupted file.
-            try:
-                self._decode(target.read_bytes())
-                atomic_write(previous, target.read_bytes())
-            except (OSError, ValueError, TypeError, KeyError): pass
-        atomic_write(target, self._encode(wrapper))
-        try: target.chmod(0o600)
-        except OSError: pass
+        # Preserve the last *valid* generation, not an already corrupted file.
+        try:
+            current = self.storage.read_bytes('session.json')
+            self._decode(current)
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        else:
+            self.storage.atomic_write('previous.json', current)
+        self.storage.atomic_write('session.json', self._encode(wrapper))
         return payload['time']
 
     def _decode(self, raw: bytes):
@@ -92,16 +89,28 @@ class RecoveryStore:
     def load(self):
         self.errors = []
         for name in ('session.json', 'previous.json'):
-            path = self.directory / name
-            if not path.is_file(): continue
-            try: return self._decode(path.read_bytes())
+            try:
+                raw = self.storage.read_bytes(name)
+            except FileNotFoundError:
+                continue
+            except OSError as exc:
+                self.errors.append(f'{name}: {exc}')
+                continue
+            try: return self._decode(raw)
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 self.errors.append(f'{name}: {exc}')
         return None
 
     def clear(self):
         for name in ('session.json', 'previous.json'):
-            (self.directory / name).unlink(missing_ok=True)
+            self.storage.unlink(name, missing_ok=True)
+
+    def decline_current(self, name: str):
+        self.storage.replace('session.json', name)
+
+    def close(self):
+        self.storage.close()
+        self.profile.close()
 
 
 class SnapshotService:

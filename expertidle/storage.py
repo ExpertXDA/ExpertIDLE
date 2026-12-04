@@ -10,6 +10,7 @@ import tempfile
 import tokenize
 from dataclasses import dataclass
 from .qtui.presets import DEFAULT_THEME, DEFAULT_ANIMATION_PRESET
+from .profile_storage import ProfileDirectory
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 
@@ -121,12 +122,16 @@ DEFAULTS = {"console_squeeze": True, "theme": DEFAULT_THEME, "accent": "cyan", "
 
 class Settings:
     def __init__(self, directory: Path | None = None):
-        self.directory = directory or config_directory()
+        self.profile = ProfileDirectory(directory or config_directory())
+        self.directory = self.profile.path
         self.path = self.directory / "settings-0.3.json"
-        source = self.path if self.path.exists() else self.directory / "settings.json"
         self.data = copy.deepcopy(DEFAULTS)
         try:
-            value = json.loads(source.read_text(encoding="utf-8"))
+            try:
+                raw = self.profile.read_bytes("settings-0.3.json")
+            except FileNotFoundError:
+                raw = self.profile.read_bytes("settings.json")
+            value = json.loads(raw)
             if isinstance(value, dict):
                 for key, default in DEFAULTS.items():
                     if key in value and isinstance(value[key], type(default)):
@@ -167,4 +172,7 @@ class Settings:
 
 
     def save(self) -> None:
-        atomic_write(self.path, json.dumps(self.data, ensure_ascii=False, indent=2).encode("utf-8"))
+        self.profile.atomic_write(
+            "settings-0.3.json",
+            json.dumps(self.data, ensure_ascii=False, indent=2).encode("utf-8"),
+        )
