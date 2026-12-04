@@ -4,6 +4,7 @@ No network polling, remote execution or automatic installation occurs here.
 """
 from __future__ import annotations
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -51,11 +52,34 @@ def read_manifest(raw: bytes) -> dict:
     return info
 
 
-def sha256(path):
+def _stream_sha256(stream):
     h=hashlib.sha256()
-    with Path(path).open('rb') as f:
-        for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
+    for block in iter(lambda:stream.read(1024*1024),b''):h.update(block)
     return h.hexdigest()
+
+
+def sha256(path):
+    with Path(path).open('rb') as stream:return _stream_sha256(stream)
+
+
+def stage_archive(archive: Path) -> tuple[Path,str]:
+    """Copy an approval candidate away from its mutable source pathname."""
+    directory=Path(tempfile.mkdtemp(prefix='ExpertIDLE-approved-update-'))
+    staged=directory/'package.eidupdate';digest=hashlib.sha256()
+    try:
+        with Path(archive).open('rb') as source,staged.open('xb') as target:
+            for block in iter(lambda:source.read(1024*1024),b''):
+                target.write(block);digest.update(block)
+        return staged,digest.hexdigest()
+    except BaseException:
+        shutil.rmtree(directory,ignore_errors=True);raise
+
+
+def discard_staged_archive(archive: Path) -> None:
+    """Remove one staged package and its directory only when it is empty."""
+    archive=Path(archive);archive.unlink(missing_ok=True)
+    try:archive.parent.rmdir()
+    except OSError:pass
 
 
 def verify_directory(directory: Path) -> dict:
@@ -69,37 +93,53 @@ def verify_directory(directory: Path) -> dict:
     return info
 
 
-def inspect_archive(archive: Path) -> dict:
-    with zipfile.ZipFile(archive) as z:
-        entries=z.infolist()
-        if len(entries)>MAX_FILES+1:raise ValueError('Слишком много файлов')
-        names=set();total=0
-        for entry in entries:
-            safe_relative(entry.filename)
-            if entry.is_dir() or stat.S_ISLNK(entry.external_attr>>16) or entry.flag_bits&1:raise ValueError('Недопустимая запись ZIP')
-            if entry.filename.casefold() in names:raise ValueError('Повторяющееся имя файла в ZIP')
-            names.add(entry.filename.casefold());total+=entry.file_size
-            if total>MAX_BYTES:raise ValueError('Распакованный пакет слишком большой')
-        if MANIFEST not in z.namelist():raise ValueError('Нет release.json. Нужен пакет .eidupdate, а не произвольный ZIP.')
-        if z.getinfo(MANIFEST).file_size>4*1024*1024:raise ValueError('Слишком большой манифест')
-        info=read_manifest(z.read(MANIFEST))
-        if set(z.namelist())!=set(info['files'])|{MANIFEST}:raise ValueError('Состав ZIP не совпадает с манифестом')
-        for name,expected in info['files'].items():
-            h=hashlib.sha256()
-            with z.open(name) as f:
-                for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
-            if h.hexdigest()!=expected:raise ValueError('Контрольная сумма не совпала: '+name)
-        return info
+def _verify_archive_identity(stream,expected_sha256: str | None) -> None:
+    if expected_sha256 is None:return
+    if not isinstance(expected_sha256,str) or not re.fullmatch('[a-f0-9]{64}',expected_sha256):
+        raise ValueError('Некорректная контрольная сумма пакета')
+    actual=_stream_sha256(stream)
+    if not hmac.compare_digest(actual,expected_sha256):raise ValueError('Пакет изменён после подтверждения')
+    stream.seek(0)
 
 
-def extract_archive(archive: Path,destination: Path) -> dict:
-    info=inspect_archive(archive);destination=Path(destination)
-    destination.mkdir(parents=True,exist_ok=True)
-    if any(destination.iterdir()):raise ValueError('Папка распаковки должна быть пустой')
-    with zipfile.ZipFile(archive) as z:
-        for name in [*info['files'],MANIFEST]:
-            target=destination/name;target.parent.mkdir(parents=True,exist_ok=True)
-            with z.open(name) as src,target.open('xb') as out:shutil.copyfileobj(src,out)
+def _inspect_open_archive(z: zipfile.ZipFile) -> dict:
+    entries=z.infolist()
+    if len(entries)>MAX_FILES+1:raise ValueError('Слишком много файлов')
+    names=set();total=0
+    for entry in entries:
+        safe_relative(entry.filename)
+        if entry.is_dir() or stat.S_ISLNK(entry.external_attr>>16) or entry.flag_bits&1:raise ValueError('Недопустимая запись ZIP')
+        if entry.filename.casefold() in names:raise ValueError('Повторяющееся имя файла в ZIP')
+        names.add(entry.filename.casefold());total+=entry.file_size
+        if total>MAX_BYTES:raise ValueError('Распакованный пакет слишком большой')
+    if MANIFEST not in z.namelist():raise ValueError('Нет release.json. Нужен пакет .eidupdate, а не произвольный ZIP.')
+    if z.getinfo(MANIFEST).file_size>4*1024*1024:raise ValueError('Слишком большой манифест')
+    info=read_manifest(z.read(MANIFEST))
+    if set(z.namelist())!=set(info['files'])|{MANIFEST}:raise ValueError('Состав ZIP не совпадает с манифестом')
+    for name,expected in info['files'].items():
+        h=hashlib.sha256()
+        with z.open(name) as f:
+            for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
+        if h.hexdigest()!=expected:raise ValueError('Контрольная сумма не совпала: '+name)
+    return info
+
+
+def inspect_archive(archive: Path,*,expected_sha256: str | None=None) -> dict:
+    with Path(archive).open('rb') as stream:
+        _verify_archive_identity(stream,expected_sha256)
+        with zipfile.ZipFile(stream) as z:return _inspect_open_archive(z)
+
+
+def extract_archive(archive: Path,destination: Path,*,expected_sha256: str | None=None) -> dict:
+    with Path(archive).open('rb') as stream:
+        _verify_archive_identity(stream,expected_sha256)
+        with zipfile.ZipFile(stream) as z:
+            info=_inspect_open_archive(z);destination=Path(destination)
+            destination.mkdir(parents=True,exist_ok=True)
+            if any(destination.iterdir()):raise ValueError('Папка распаковки должна быть пустой')
+            for name in [*info['files'],MANIFEST]:
+                target=destination/name;target.parent.mkdir(parents=True,exist_ok=True)
+                with z.open(name) as src,target.open('xb') as out:shutil.copyfileobj(src,out)
     verify_directory(destination)
     return info
 

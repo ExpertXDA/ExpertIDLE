@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--package',type=Path,required=True);parser.add_argument('--destination',type=Path,required=True)
+    parser.add_argument('--package-sha256',required=True);parser.add_argument('--cleanup-package',action='store_true')
     parser.add_argument('--base-python',type=Path,required=True);parser.add_argument('--wait-pid',type=int,default=0);parser.add_argument('--auto-start',action='store_true')
     args=parser.parse_args()
     from expertidle.storage import config_directory
@@ -26,8 +27,14 @@ def main():
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('ExpertXDA.ExpertIDLE.Updater')
     app=QApplication([]);apply_style(app);app.setWindowIcon(app_icon())
-    try:dialog=UpdateDialog(args.package,args.destination,args.base_python,wait_pid=args.wait_pid)
-    except Exception as exc:QMessageBox.critical(None,'Обновление ExpertIDLE',str(exc));return 1
+    try:dialog=UpdateDialog(args.package,args.destination,args.base_python,wait_pid=args.wait_pid,
+        package_sha256=args.package_sha256,cleanup_package=args.cleanup_package)
+    except Exception as exc:
+        if args.cleanup_package:
+            from expertidle.distribution import discard_staged_archive
+            try:discard_staged_archive(args.package)
+            except OSError:pass
+        QMessageBox.critical(None,'Обновление ExpertIDLE',str(exc));return 1
     dialog.show()
     if args.auto_start:QTimer.singleShot(0,dialog.start_or_open)
     return app.exec()

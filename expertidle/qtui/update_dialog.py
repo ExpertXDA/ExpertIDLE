@@ -17,7 +17,7 @@ from PySide6.QtCore import Qt, QTimer, QRectF, Property, QUrl
 from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QDesktopServices
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QMessageBox
 from .design import C, Motion, Button, Brand, app_icon, ElidedLabel
-from ..distribution import inspect_archive, verify_directory, load_state
+from ..distribution import discard_staged_archive, inspect_archive, load_state, stage_archive, verify_directory
 from ..storage import config_directory, Settings
 
 
@@ -53,11 +53,19 @@ def process_alive(pid:int)->bool:
 
 
 class UpdateDialog(QDialog):
-    def __init__(self,package:Path,destination:Path,base_python:Path,*,wait_pid=0,parent=None):
+    def __init__(self,package:Path,destination:Path,base_python:Path,*,wait_pid=0,package_sha256=None,cleanup_package=False,parent=None):
         super().__init__(parent);self.package=Path(package);self.destination=Path(destination);self.base_python=Path(base_python)
+        self.package_sha256=package_sha256;self.cleanup_package=bool(cleanup_package)
+        if self.package.is_file() and self.package_sha256 is None:
+            self.package,self.package_sha256=stage_archive(self.package);self.cleanup_package=True
         self.wait_pid=int(wait_pid);self.motion=Motion();self.worker=None;self.log_handle=None;self.completed=False;self.started=False;self.failure=''
         self.setWindowTitle('Обновление ExpertIDLE');self.setWindowIcon(app_icon());self.setMinimumSize(650,470);self.resize(720,520)
-        info=inspect_archive(self.package) if self.package.is_file() else verify_directory(self.package)
+        try:
+            if self.package.is_file():info=inspect_archive(self.package,expected_sha256=self.package_sha256)
+            elif self.package_sha256 is not None:raise ValueError('Контрольная сумма задана не для файла пакета')
+            else:info=verify_directory(self.package)
+        except Exception:
+            self._discard_package();raise
         self.target_version=info['version'];self.old=load_state(self.destination) or {}
         self.profile=config_directory();self.profile.mkdir(parents=True,exist_ok=True)
         self.motion.configure(Settings(self.profile).data)
@@ -113,6 +121,7 @@ class UpdateDialog(QDialog):
     def _spawn(self):
         source=Path(__file__).resolve().parents[2]
         command=[str(self.base_python),'-u',str(source/'windows/install_worker.py'),'--package',str(self.package),'--destination',str(self.destination),'--status',str(self.status_path)]
+        if self.package_sha256:command.extend(['--package-sha256',self.package_sha256])
         if self.old.get('desktop_shortcut'):command.append('--desktop')
         env=os.environ.copy();env.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
         self.log_handle=open(self.profile/'update-bootstrap.log','a',encoding='utf-8')
@@ -157,6 +166,11 @@ class UpdateDialog(QDialog):
         old=getattr(self,'log_viewer',None)
         if old is not None and old.isVisible():old.raise_();old.activateWindow();return
         self.log_viewer=LogViewer(path,self,motion=self.motion);self.log_viewer.show()
+    def _discard_package(self):
+        if not self.cleanup_package:return
+        self.cleanup_package=False
+        try:discard_staged_archive(self.package)
+        except OSError:pass
     def reject(self):
         if (self.worker is not None and self.worker.poll() is None) or (self.started and not self.completed and not self.failure):return
         super().reject()
@@ -174,6 +188,7 @@ class UpdateDialog(QDialog):
         self.motion.set_reduced(True)
         try:self.status_path.unlink(missing_ok=True)
         except OSError:pass
+        self._discard_package()
         super().done(result)
     def closeEvent(self,event):
         if (self.worker is not None and self.worker.poll() is None) or (self.started and not self.completed and not self.failure):event.ignore();return

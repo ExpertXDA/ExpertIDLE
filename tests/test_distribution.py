@@ -2,13 +2,14 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import struct
 import sys
 import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
-from expertidle.distribution import (read_manifest,safe_relative,inspect_archive,extract_archive,verify_directory,stage_release,activate,rollback,load_state,ensure_install_root)
+from expertidle.distribution import (activate,discard_staged_archive,ensure_install_root,extract_archive,inspect_archive,load_state,read_manifest,rollback,safe_relative,sha256,stage_archive,stage_release,verify_directory)
 from expertidle.runtime import requirements_name,supports_version,console_python
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -47,6 +48,25 @@ class DistributionTests(unittest.TestCase):
     def test_zip_roundtrip(self):
         info=package(self.root/'src',extra={'assets/тест.txt':'данные'.encode()});z=archive(self.root/'src',self.root/'update.eidupdate')
         self.assertEqual(inspect_archive(z),info);extract_archive(z,self.root/'out');self.assertEqual(verify_directory(self.root/'out'),info)
+    def test_staged_archive_keeps_approved_bytes(self):
+        approved=package(self.root/'approved');selected=archive(self.root/'approved',self.root/'selected.eidupdate')
+        staged,digest=stage_archive(selected)
+        try:
+            self.assertEqual(inspect_archive(staged,expected_sha256=digest),approved)
+            package(self.root/'replacement','9.9.9');replacement=archive(self.root/'replacement',self.root/'replacement.eidupdate')
+            shutil.copyfile(replacement,selected)
+            self.assertEqual(inspect_archive(staged,expected_sha256=digest),approved)
+        finally:discard_staged_archive(staged)
+        self.assertFalse(staged.exists());self.assertFalse(staged.parent.exists())
+    def test_replacement_digest_rejected_before_extraction(self):
+        package(self.root/'approved');selected=archive(self.root/'approved',self.root/'selected.eidupdate');digest=sha256(selected)
+        package(self.root/'replacement','9.9.9');replacement=archive(self.root/'replacement',self.root/'replacement.eidupdate')
+        shutil.copyfile(replacement,selected)
+        with self.assertRaisesRegex(ValueError,'после подтверждения'):extract_archive(selected,self.root/'out',expected_sha256=digest)
+        self.assertFalse((self.root/'out').exists())
+    def test_malformed_archive_digest_rejected(self):
+        package(self.root/'src');selected=archive(self.root/'src',self.root/'selected.eidupdate')
+        with self.assertRaisesRegex(ValueError,'Некорректная контрольная сумма'):inspect_archive(selected,expected_sha256='A'*64)
     def test_zip_unlisted_file_rejected(self):
         package(self.root/'src');z=archive(self.root/'src',self.root/'bad.eidupdate')
         with zipfile.ZipFile(z,'a') as f:f.writestr('extra.py','x')

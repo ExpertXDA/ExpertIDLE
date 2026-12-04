@@ -184,6 +184,17 @@ class PrecompiledHostTests(unittest.TestCase):
     def test_own_process_probe_precedes_all_launcher_writes(self):
         s=(ROOT/'windows/install_worker.py').read_text();main=s[s.index('def main():'):]
         self.assertLess(main.index('probe_native_host('),main.index('transaction.apply('))
+    def test_approved_package_digest_reaches_extraction(self):
+        maintenance=(ROOT/'expertidle/qtui/maintenance.py').read_text();ui=(ROOT/'windows/update_ui.py').read_text()
+        dialog=(ROOT/'expertidle/qtui/update_dialog.py').read_text();worker=(ROOT/'windows/install_worker.py').read_text()
+        self.assertLess(maintenance.index('stage_archive(Path(path))'),maintenance.index('QMessageBox.question'))
+        self.assertIn('inspect_archive(package,expected_sha256=package_sha256)',maintenance)
+        self.assertIn("'--package-sha256',package_sha256",maintenance)
+        self.assertIn("add_argument('--package-sha256',required=True)",ui)
+        self.assertIn('package_sha256=args.package_sha256',ui)
+        self.assertIn("command.extend(['--package-sha256',self.package_sha256])",dialog)
+        self.assertIn('if args.package_sha256 is not None or source.is_file():',worker)
+        self.assertIn('expected_sha256=args.package_sha256',worker)
     def test_commit_failure_rolls_back_bundle(self):
         s=(ROOT/'windows/install_worker.py').read_text();self.assertIn('transaction.rollback()',s);self.assertIn('transaction.recover()',s)
 

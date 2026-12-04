@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 from PySide6.QtWidgets import QFileDialog,QMessageBox
-from ..distribution import inspect_archive,load_state
+from ..distribution import discard_staged_archive,inspect_archive,load_state,stage_archive
 
 
 def installed_root(window):
@@ -14,16 +14,27 @@ def installed_root(window):
     return Path(root)
 
 
+def _discard(package):
+    if package is None:return
+    try:discard_staged_archive(package)
+    except OSError:pass
+
+
 def install_update(window):
     root=installed_root(window)
     if root is None:return
     path,_=QFileDialog.getOpenFileName(window,'Установить обновление','','Обновления ExpertIDLE (*.eidupdate)')
     if not path:return
-    try:info=inspect_archive(Path(path))
-    except Exception as exc:QMessageBox.critical(window,'Не удалось проверить обновление',str(exc));return
+    package=None
+    try:
+        package,package_sha256=stage_archive(Path(path))
+        info=inspect_archive(package,expected_sha256=package_sha256)
+    except Exception as exc:
+        _discard(package);QMessageBox.critical(window,'Не удалось проверить обновление',str(exc));return
     answer=QMessageBox.question(window,'Обновление ExpertIDLE',f"Установить ExpertIDLE {info['version']}?\n\nРедактор будет закрыт. Настройки и вкладки сохранятся. Предыдущая версия останется для отката.\n\nПакет содержит исполняемый код. Устанавливайте только обновления из доверенного источника. Контрольные суммы не заменяют цифровую подпись.")
-    if answer!=QMessageBox.StandardButton.Yes:return
-    if os.name!='nt':QMessageBox.information(window,'Обновление','Графический установщик предназначен для Windows. На Linux используйте windows/install_worker.py с параметрами из docs/INSTALLATION.md.');return
+    if answer!=QMessageBox.StandardButton.Yes:_discard(package);return
+    if os.name!='nt':
+        _discard(package);QMessageBox.information(window,'Обновление','Графический установщик предназначен для Windows. На Linux используйте windows/install_worker.py с параметрами из docs/INSTALLATION.md.');return
     release=Path(__file__).resolve().parents[2]
     try:
         # Check the launcher before closing the user's workspace.
@@ -36,9 +47,12 @@ def install_update(window):
         if not (release/'windows/update_ui.py').is_file():raise OSError('Не найден модуль обновления.')
         # closeEvent offers save/recovery and may cancel; worker waits for our PID.
         if not window.close():return
-        subprocess.Popen([str(gui_python),str(release/'windows/update_ui.py'),'--package',path,'--destination',str(root),
-            '--base-python',base,'--wait-pid',str(os.getpid()),'--auto-start'],creationflags=subprocess.CREATE_NO_WINDOW,cwd=str(release))
+        subprocess.Popen([str(gui_python),str(release/'windows/update_ui.py'),'--package',str(package),'--package-sha256',package_sha256,
+            '--cleanup-package','--destination',str(root),'--base-python',base,'--wait-pid',str(os.getpid()),'--auto-start'],
+            creationflags=subprocess.CREATE_NO_WINDOW,cwd=str(release))
+        package=None  # The updater owns cleanup after a successful handoff.
     except OSError as exc:QMessageBox.critical(None,'Обновление',str(exc))
+    finally:_discard(package)
 
 
 def rollback_update(window):

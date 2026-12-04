@@ -172,6 +172,7 @@ def main():
     global CANCEL_PATH,COMMITTING
     parser=argparse.ArgumentParser()
     parser.add_argument('--package',type=Path,required=True)
+    parser.add_argument('--package-sha256')
     parser.add_argument('--destination',type=Path,required=True)
     parser.add_argument('--status',type=Path,required=True)
     parser.add_argument('--native-status',type=Path)
@@ -205,8 +206,9 @@ def main():
         free=shutil.disk_usage(root).free
         if free<64*1024*1024:raise OSError('Недостаточно свободного места: нужно хотя бы 64 МиБ для подготовки пакета.')
         source=args.package
-        if source.is_file():
-            temp=tempfile.TemporaryDirectory(prefix='ExpertIDLE-update-');source=Path(temp.name);extract_archive(args.package,source)
+        if args.package_sha256 is not None or source.is_file():
+            temp=tempfile.TemporaryDirectory(prefix='ExpertIDLE-update-');source=Path(temp.name)
+            extract_archive(args.package,source,expected_sha256=args.package_sha256)
         from expertidle.distribution import verify_directory,sha256
         incoming=verify_directory(source);existing=load_state(root)
         log_event(log,'package',json.dumps({'version':incoming['version'],'manifest_sha256':sha256(source/'release.json')},ensure_ascii=False))
