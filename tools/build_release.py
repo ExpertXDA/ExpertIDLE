@@ -67,7 +67,7 @@ def source_files():
     )
     return (
         application_files() | set(DEVELOPER_FILES) | windows
-        | collect('tests', {'.py', '.json', '.txt'}, excluded={'__pycache__'})
+        | collect('tests', {'.c', '.py', '.json', '.txt'}, excluded={'__pycache__'})
         | collect('tools', {'.py', '.ps1'}, excluded={'__pycache__'})
         | collect('docs/legacy-wpf', {'.md', '.cs'})
     )
