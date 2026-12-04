@@ -172,15 +172,14 @@ def resolve_definition(request) -> dict:
     import jedi
     source = request.get('source', '')
     if len(source) > MAX_SOURCE: return {'items': [], 'limited': True, 'message': 'Анализ ограничен 400 000 символами.'}
-    environment = None
-    exe = request.get('interpreter')
-    if exe and Path(exe).is_file(): environment = jedi.create_environment(exe, safe=False)
     with analysis_workspace(request) as (path, project_root, mirror, buffers):
         # Static package inference only; do not enable unsafe extension loading.
         project = jedi.Project(str(mirror or project_root), smart_sys_path=False,
                               added_sys_path=[str(x) for x in (mirror, project_root) if x],
                               load_unsafe_extensions=False) if (mirror or project_root) else None
-        script = jedi.Script(code=source, path=path, environment=environment, project=project)
+        # Keep navigation on the trusted analysis runtime. The selected project
+        # interpreter is reserved for explicit run, debug, and test actions.
+        script = jedi.Script(code=source, path=path, project=project)
         line, column = request.get('line', 1), request.get('column', 0)
         declared = script.goto(line, column, follow_imports=True, follow_builtin_imports=False)
         # For "callback = function" the implementation is more useful than the

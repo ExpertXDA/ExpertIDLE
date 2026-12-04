@@ -145,6 +145,12 @@ class AnalysisTests(unittest.TestCase):
     def test_jedi_member_completion(self):
         response=analyze({'action':'complete','source':'values = []\nvalues.ap','line':2,'column':9})
         self.assertIn('append',[x['name'] for x in response['items']])
+    def test_passive_completion_never_probes_selected_interpreter(self):
+        with tempfile.TemporaryDirectory() as d:
+            executable=Path(d)/'python';executable.write_text('replaced')
+            with patch('jedi.create_environment',side_effect=AssertionError('selected interpreter was probed')) as create:
+                response=analyze({'action':'complete','source':'values = []\nvalues.ap','line':2,'column':9,'interpreter':str(executable)})
+            create.assert_not_called();self.assertIn('append',[x['name'] for x in response['items']])
     def test_jedi_signature(self):
         response=analyze({'action':'signatures','source':'print(','line':1,'column':6});self.assertTrue(response['items'])
     def test_jedi_definition(self):

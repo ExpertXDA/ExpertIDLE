@@ -2,6 +2,7 @@
 from __future__ import annotations
 import tempfile,unittest,sys
 from pathlib import Path
+from unittest.mock import patch
 from expertidle.navigation import resolve_definition, identifier_ranges, symbols, source_hash
 from expertidle.analysis_worker import analyze
 from expertidle.analysis_service import AnalysisService
@@ -55,6 +56,11 @@ class NavigationCore(unittest.TestCase):
         p=self.root/'sentinel';(self.root/'lib.py').write_text(f'open({str(p)!r},"w").write("bad")\ndef f(): pass\n')
         r=self.resolve('from lib import f\nf()',2,0,path=str(self.root/'main.py'),project=str(self.root))
         self.assertTrue(r);self.assertFalse(p.exists())
+    def test_navigation_never_probes_selected_interpreter(self):
+        executable=self.root/'python';executable.write_text('replaced')
+        with patch('jedi.create_environment',side_effect=AssertionError('selected interpreter was probed')) as create:
+            r=self.resolve('def hello(): pass\nhello()',2,2,interpreter=str(executable))
+        create.assert_not_called();self.assertEqual((r[0]['name'],r[0]['line']),('hello',1))
     def test_unicode_name(self):
         r=self.resolve('def расчёт():\n    return 42\nрасчёт()\n',3,3);self.assertEqual(r[0]['name'],'расчёт')
     def test_lexical_comments_strings_keywords_not_links(self):

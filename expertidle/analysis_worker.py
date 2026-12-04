@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 import builtins
 import json
-from pathlib import Path
 import symtable
 import sys
 import traceback
@@ -91,13 +90,12 @@ def analyze(request):
             from navigation import resolve_definition, symbols
         return resolve_definition(request) if action == 'goto' else symbols(source)
     import jedi
-    environment = None
-    executable=request.get('interpreter')
-    if executable and Path(executable).is_file():
-        environment=jedi.create_environment(executable,safe=False)
     project_path=request.get('project')
     project=jedi.Project(project_path,smart_sys_path=False) if project_path else None
-    script=jedi.Script(code=source,path=request.get('path') or None,environment=environment,project=project)
+    # Passive analysis stays in ExpertIDLE's own runtime. A selected project
+    # interpreter is authority-bearing and must only run after an explicit
+    # execution command, never because the user typed completion punctuation.
+    script=jedi.Script(code=source,path=request.get('path') or None,project=project)
     line,column=request.get('line',1),request.get('column',0)
     if action=='complete':
         items=[{'name':c.name,'suffix':c.complete,'type':c.type,'detail':c.description} for c in script.complete(line,column)[:120]]

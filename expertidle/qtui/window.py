@@ -804,7 +804,7 @@ class Window(QMainWindow):
         line,column=editor.line_column()
         self.analysis.request(action,editor.toPlainText(),editor=editor.model.identity,revision=editor.revision,
             cursor=editor.textCursor().position(),path=str(editor.model.file.path) if editor.model.file.path else None,
-            project=str(self.project),interpreter=self.interpreter,line=line,column=column)
+            project=str(self.project),line=line,column=column)
     def receive_analysis(self,response):
         if response.get('action') in ('goto','symbols'):self.code_navigation.receive(response);return
         editor=next((e for e in self.editors() if e.model.identity==response.get('editor')),None)

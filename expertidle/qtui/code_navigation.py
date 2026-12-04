@@ -41,7 +41,7 @@ class CodeNavigation(QObject):
         serial = w.analysis.request(action, editor.toPlainText(), editor=editor.model.identity,
                     revision=editor.revision, cursor=editor.textCursor().position(),
                     path=str(editor.model.file.path) if editor.model.file.path else None,
-                    project=str(w.project), interpreter=w.interpreter,
+                    project=str(w.project),
                     line=line, column=column, buffers=buffers)
         self.pending = {serial: (self.here(editor), editor.revision, str(w.project))}
         self.last_request = serial
