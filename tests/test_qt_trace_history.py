@@ -52,6 +52,16 @@ class TraceHistoryGuiTests(unittest.TestCase):
         self.assertFalse(c.service.stats()['thread']);self.assertFalse(c.running);self.assertEqual(c.model.rowCount(),0)
         self.assertIsNone(self.window.kernel.process)
 
+    def test_trace_metadata_labels_render_markup_as_plain_text(self):
+        self.window.show_execution_history();c=self.window._trace_history
+        event={'path':'safe.py','line':7,'function':'','event':'line','thread_id':1,'frame_id':1,'locals':{'values':{}}}
+        for function in ('<img src="https://example.invalid/spoof"><b>spoof</b>','<module>'):
+            event['function']=function;c.present({'index':0,'event':event,'stack':[]})
+            self.assertEqual(c.panel.story_where.textFormat(),Qt.TextFormat.PlainText)
+            self.assertEqual(c.panel.position.textFormat(),Qt.TextFormat.PlainText)
+            self.assertEqual(c.panel.story_where.text(),f'{function}() · строка 7 · safe.py')
+            self.assertIn(function,c.panel.position.text())
+
     def test_launch_is_explicit_and_unsaved_buffer_keeps_disk_cursor_and_undo(self):
         sentinel=self.root/'executed'
         editor=self.file('open('+repr(str(sentinel))+',"w").write("yes")\nx=3\nprint(x)\n')

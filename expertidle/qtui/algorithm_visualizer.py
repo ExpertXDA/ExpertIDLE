@@ -41,7 +41,7 @@ class AlgorithmVisualizer(QWidget):
         for number in range(3):
             combo=QComboBox();combo.setAccessibleName('Переменная визуализации '+str(number+1));combo.currentIndexChanged.connect(self.render);choices.addWidget(combo,1);self.variables.append(combo)
         box.addLayout(choices)
-        self.status=QLabel('Сначала запиши выполнение или открой .eidtrace.');self.status.setWordWrap(True);box.addWidget(self.status)
+        self.status=QLabel('Сначала запиши выполнение или открой .eidtrace.');self.status.setTextFormat(Qt.TextFormat.PlainText);self.status.setWordWrap(True);box.addWidget(self.status)
         self.tree=QTreeWidget();self.tree.setHeaderLabels(['Элемент','Значение','Тип / изменение']);self.tree.setColumnWidth(0,190);self.tree.setColumnWidth(1,290);self.tree.setAccessibleName('Записанные состояния алгоритма')
         theme_styles(self.tree,lambda:f'''QTreeWidget {{background:{T('base.panel')};color:{T('base.white')};border:1px solid {T('base.line')};border-radius:8px;}}
             QTreeWidget::item {{padding:3px 2px;}} QTreeWidget::item:selected {{background:{T('base.hover')};color:{T('base.white')};}}

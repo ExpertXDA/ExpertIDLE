@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from PySide6.QtCore import QEventLoop,QTimer,QCoreApplication,QEvent
+from PySide6.QtCore import QEventLoop,QTimer,QCoreApplication,QEvent,Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
@@ -35,6 +35,14 @@ class AlgorithmVisualizerTests(unittest.TestCase):
         self.assertIsNone(self.window._algorithm_visualizer);self.assertIsNone(self.window._trace_history)
         self.window.show_algorithm_visualizer();self.assertIsNotNone(self.window._algorithm_visualizer)
         self.assertFalse(self.window._trace_history.service.stats()['thread']);self.assertEqual(self.window._algorithm_visualizer.tree.topLevelItemCount(),0)
+
+    def test_trace_status_renders_function_markup_as_plain_text(self):
+        self.window.show_algorithm_visualizer();panel=self.window._algorithm_visualizer
+        event={'path':'safe.py','line':7,'function':'','event':'line','locals':{'values':{}}}
+        for function in ('<img src="https://example.invalid/spoof"><b>spoof</b>','<module>'):
+            event['function']=function;panel.set_snapshot('run',0,event,[])
+            self.assertEqual(panel.status.textFormat(),Qt.TextFormat.PlainText)
+            self.assertEqual(panel.status.text(),f'Шаг 1 · safe.py:7 · {function} · line')
 
     def test_bubble_sort_collection_stack_and_real_two_point_comparison(self):
         source='numbers=[3,1,2]\nfor right in range(2,0,-1):\n for i in range(right):\n  if numbers[i]>numbers[i+1]:\n   numbers[i],numbers[i+1]=numbers[i+1],numbers[i]\n'
