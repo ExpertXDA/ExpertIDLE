@@ -171,7 +171,12 @@ class WelcomeGuiTests(unittest.TestCase):
 
         QTimer.singleShot(20, keep_drafts)
         self.assertTrue(window.close())
-        self.assertTrue(window.recovery.load()['clean_exit'])
+        from expertidle.recovery import RecoveryStore
+        stored = RecoveryStore(profile)
+        try:
+            self.assertTrue(stored.load()['clean_exit'])
+        finally:
+            stored.close()
         clean.write_text('value = 2\n', encoding='utf-8')
         draft_path.write_text('external = 4\n', encoding='utf-8')
         with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes) as prompt:

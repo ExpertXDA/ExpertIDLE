@@ -2,13 +2,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import errno
 import json
 import math
-import os
-from pathlib import Path
-import stat
-import uuid
+import re
 
 
 @dataclass(frozen=True)
@@ -26,46 +22,7 @@ class JsonLimits:
                 raise ValueError('JSON limits must be positive integers.')
 
 
-def read_regular_file(path: Path, maximum: int) -> bytes:
-    """Read at most ``maximum`` bytes from one no-follow regular-file handle."""
-    path = Path(path)
-    flags = (os.O_RDONLY | getattr(os, 'O_BINARY', 0) |
-             getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NONBLOCK', 0))
-    nofollow = getattr(os, 'O_NOFOLLOW', 0)
-    before = None
-    observed = path.lstat()
-    if not stat.S_ISREG(observed.st_mode):
-        raise ValueError('Profile JSON must be a regular file.')
-    if nofollow:
-        flags |= nofollow
-    else:
-        # Windows has no O_NOFOLLOW. Comparing lstat with the opened handle
-        # rejects links and a replacement between inspection and os.open().
-        before = observed
-    try:
-        descriptor = os.open(path, flags)
-    except OSError as exc:
-        if exc.errno == errno.ELOOP:
-            raise ValueError('Profile JSON links are not allowed.') from None
-        raise
-    try:
-        opened = os.fstat(descriptor)
-        if not stat.S_ISREG(opened.st_mode):
-            raise ValueError('Profile JSON must be a regular file.')
-        if before is not None and not os.path.samestat(before, opened):
-            raise ValueError('Profile JSON changed while it was opened.')
-        if opened.st_size > maximum:
-            raise ValueError('Profile JSON exceeds its byte limit.')
-        with os.fdopen(descriptor, 'rb') as stream:
-            descriptor = -1
-            try: raw = stream.read(maximum + 1)
-            except MemoryError as exc: raise ValueError('Profile JSON could not be read within memory limits.') from exc
-    finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-    if len(raw) > maximum:
-        raise ValueError('Profile JSON exceeds its byte limit.')
-    return raw
+_STRING_CONTROL = re.compile(rb'["\\\x00-\x1f]')
 
 
 def _scan(raw: bytes, limits: JsonLimits) -> None:
@@ -105,20 +62,20 @@ def _scan(raw: bytes, limits: JsonLimits) -> None:
             node()
             start = index
             index += 1
-            escaped = False
+            end = min(size, start + limits.max_string_bytes + 2)
             while index < size:
+                marker = _STRING_CONTROL.search(raw, index, end)
+                if marker is None:
+                    if end < size:
+                        raise ValueError('Profile JSON string exceeds its limit.')
+                    raise ValueError('Profile JSON contains an unterminated string.')
+                index = marker.start()
                 current = raw[index]
                 if current < 32:
                     raise ValueError('Profile JSON contains a control character.')
-                if escaped:
-                    escaped = False
-                elif current == 92:
-                    escaped = True
-                elif current == 34:
+                if current == 34:
                     break
-                index += 1
-                if index - start - 1 > limits.max_string_bytes:
-                    raise ValueError('Profile JSON string exceeds its limit.')
+                index += 2  # Skip the escaped byte; the JSON decoder validates the escape.
             if index >= size:
                 raise ValueError('Profile JSON contains an unterminated string.')
             if index - start - 1 > limits.max_string_bytes:
@@ -195,18 +152,3 @@ def decode_json(raw: bytes, limits: JsonLimits):
             if len(encoded) > limits.max_string_bytes:
                 raise ValueError('Profile JSON string exceeds its limit.')
     return result
-
-
-def load_json(path: Path, limits: JsonLimits):
-    return decode_json(read_regular_file(path, limits.max_bytes), limits)
-
-
-def quarantine(path: Path) -> Path:
-    """Move an invalid profile entry aside without following a symbolic link."""
-    path = Path(path)
-    info = path.lstat()
-    if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
-        raise ValueError('Only a regular file or link can be quarantined.')
-    backup = path.with_name(f'{path.stem}.invalid-{uuid.uuid4().hex}{path.suffix}')
-    path.rename(backup)
-    return backup

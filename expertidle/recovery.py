@@ -17,8 +17,11 @@ RECOVERY_JSON_LIMITS = JsonLimits(max_bytes=RECOVERY_LIMIT + 1024, max_depth=24,
 class InstanceLock:
     """An OS lock, released even after a crash; one writer per user profile."""
     def __init__(self, directory: Path):
-        directory.mkdir(parents=True, exist_ok=True)
-        self.stream = (directory / 'instance-0.3.lock').open('a+b')
+        profile = ProfileDirectory(directory)
+        try:
+            self.stream = profile.open_lock('instance-0.3.lock')
+        finally:
+            profile.close()
         try:
             self.stream.seek(0)
             if os.name == 'nt':

@@ -12,7 +12,7 @@ from .design import C, Button, code_font
 from .editor import Highlighter, Completion
 from .effects import MotionBand, SessionStatus, TrafficBand
 from ..console_logic import enter_action, next_indent, align_clause, History, strip_prompts, bracket_pairs
-from ..profile_json import JsonLimits, load_json, quarantine
+from ..profile_json import JsonLimits, decode_json
 from ..syntax import spans, python_offset, qt_offset
 from ..storage import atomic_write
 
@@ -417,13 +417,15 @@ class Console(QWidget):
                 if size>256000: break
                 entries.append(value)
             draft=self.input.toPlainText() if self.input.mode in ('ready','offline') else ''
-            atomic_write(self.session_path,json.dumps({'schema':1,'history':list(reversed(entries)),'draft':draft[:200000]},ensure_ascii=False).encode('utf-8'))
+            payload = json.dumps({'schema':1,'history':list(reversed(entries)),'draft':draft[:200000]},ensure_ascii=False).encode('utf-8')
+            self.settings.profile.atomic_write(self.session_path.name, payload)
         except OSError:
             self.state.setToolTip('Историю не удалось сохранить на диск. Текущий ввод остаётся в окне.')
     def restore_session(self):
         if not self.session_path: return
         try:
-            data=load_json(self.session_path,CONSOLE_JSON_LIMITS)
+            raw = self.settings.profile.read_bytes(self.session_path.name, CONSOLE_JSON_LIMITS.max_bytes)
+            data = decode_json(raw, CONSOLE_JSON_LIMITS)
             if type(data) is not dict or data.get('schema') != 1:raise ValueError('Invalid console session.')
             history=data.get('history',[]);draft=data.get('draft','')
             if (type(history) is not list or len(history)>300 or
@@ -435,7 +437,7 @@ class Console(QWidget):
             self.input.load_draft(draft)
         except FileNotFoundError: pass
         except ValueError:
-            try: quarantine(self.session_path)
+            try: self.settings.profile.quarantine(self.session_path.name)
             except (OSError,ValueError): pass
         except OSError: pass
     def shutdown(self):

@@ -152,7 +152,7 @@ class Settings:
         except OSError:
             pass
         # Upgrade only old configurations: preserve file/interpreter settings.
-        if value is not None and self.data["brand_revision"] < 2:
+        if value is not None and ("brand_revision" not in value or self.data["brand_revision"] < 2):
             self.data["brand_revision"]=2  # Retain an explicit user theme and accent.
         if self.data["windows_backdrop"] not in ("auto", "acrylic", "mica", "off", "transparent"):self.data["windows_backdrop"]="off"
         self.data["glass_density"] = min(1.0, max(.65, self.data["glass_density"]))

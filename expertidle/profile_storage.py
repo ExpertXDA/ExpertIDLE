@@ -80,7 +80,7 @@ class _PosixDirectory:
         name = _entry_name(name)
         descriptor = os.open(name, flags | self._NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
                              | getattr(os, "O_NONBLOCK", 0),
-                             dir_fd=self.descriptor)
+                             0o600, dir_fd=self.descriptor)
         try:
             status = os.fstat(descriptor)
             if not stat.S_ISREG(status.st_mode):
@@ -105,12 +105,24 @@ class _PosixDirectory:
     def read_bytes(self, name: str, maximum: int) -> bytes:
         descriptor = self._open_regular(name)
         with os.fdopen(descriptor, "rb") as stream:
-            if os.fstat(stream.fileno()).st_size > maximum:
+            size = os.fstat(stream.fileno()).st_size
+            if size > maximum:
                 raise ValueError("Profile file exceeds its byte limit.")
-            data = stream.read(maximum + 1)
-        if len(data) > maximum:
-            raise ValueError("Profile file exceeds its byte limit.")
-        return data
+            data = stream.read(size + 1)
+            if len(data) <= size:
+                return data
+            chunks = [data]
+            remaining = maximum - len(data)
+            while remaining >= 0:
+                chunk = stream.read(min(64 * 1024, remaining + 1))
+                if not chunk:
+                    return b"".join(chunks)
+                chunks.append(chunk)
+                remaining -= len(chunk)
+        raise ValueError("Profile file exceeds its byte limit.")
+
+    def open_lock(self, name: str):
+        return os.fdopen(self._open_regular(name, os.O_RDWR | os.O_CREAT), "r+b")
 
     def atomic_write(self, name: str, data: bytes) -> None:
         name = _entry_name(name)
@@ -238,7 +250,7 @@ class _WindowsAPI:
     FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
     FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
     FILE_ATTRIBUTE_TAG_INFO_CLASS = 9
-    FILE_RENAME_INFO_CLASS = 3
+    FILE_RENAME_INFORMATION_CLASS = 10
     FILE_DISPOSITION_INFO_CLASS = 4
     SE_FILE_OBJECT = 1
     OWNER_SECURITY_INFORMATION = 0x00000001
@@ -293,6 +305,10 @@ class _WindowsAPI:
                                             ct.c_ulong, ct.c_ulong, ct.c_ulong,
                                             ct.c_ulong, ct.c_void_p, ct.c_ulong]
         self.ntdll.NtCreateFile.restype = ct.c_long
+        self.ntdll.NtSetInformationFile.argtypes = [
+            ct.c_void_p, ct.POINTER(_IoStatusBlock), ct.c_void_p, ct.c_ulong, ct.c_int,
+        ]
+        self.ntdll.NtSetInformationFile.restype = ct.c_long
         self.ntdll.RtlNtStatusToDosError.argtypes = [ct.c_long]
         self.ntdll.RtlNtStatusToDosError.restype = ct.c_ulong
         self.current_sid = self._current_sid()
@@ -413,7 +429,7 @@ class _WindowsAPI:
             raise ValueError("Profile file exceeds its byte limit.")
         chunks = []
         remaining = maximum
-        buffer = ct.create_string_buffer(min(1024 * 1024, maximum + 1))
+        buffer = ct.create_string_buffer(min(64 * 1024, size.value + 1))
         while True:
             count = ct.c_ulong()
             if not self.kernel.ReadFile(handle, buffer, min(len(buffer), remaining + 1), ct.byref(count), None):
@@ -437,19 +453,20 @@ class _WindowsAPI:
         if not self.kernel.FlushFileBuffers(handle):
             raise self._last_error()
 
-    def rename(self, handle: int, directory: int, name: str) -> None:
+    def rename_in_place(self, handle: int, name: str) -> None:
         encoded = name.encode("utf-16-le")
         offset = _RenameInfo.FileName.offset
-        buffer = ct.create_string_buffer(offset + len(encoded))
+        buffer = ct.create_string_buffer(ct.sizeof(_RenameInfo) + len(encoded))
         information = ct.cast(buffer, ct.POINTER(_RenameInfo)).contents
         information.ReplaceIfExists = 1
-        information.RootDirectory = directory
         information.FileNameLength = len(encoded)
         ct.memmove(ct.addressof(buffer) + offset, encoded, len(encoded))
-        if not self.kernel.SetFileInformationByHandle(
-                ct.c_void_p(handle), self.FILE_RENAME_INFO_CLASS,
-                buffer, len(buffer)):
-            raise self._last_error()
+        # Both entries are siblings in the directory of the already opened source.
+        status = self.ntdll.NtSetInformationFile(
+            handle, ct.byref(_IoStatusBlock()), buffer, len(buffer), self.FILE_RENAME_INFORMATION_CLASS,
+        )
+        if status < 0:
+            raise self._nt_error(status, name)
 
     def delete(self, handle: int) -> None:
         information = _DispositionInfo(1)
@@ -569,6 +586,21 @@ class _WindowsDirectory:
         finally:
             self.api.close(handle)
 
+    def open_lock(self, name: str):
+        import msvcrt
+
+        handle = self.api.open_relative(
+            self.handle, name, self.api.GENERIC_READ | self.api.GENERIC_WRITE | self.api.SYNCHRONIZE,
+            self.api.FILE_OPEN_IF, self._FILE_OPTIONS, self.api.FILE_ATTRIBUTE_NORMAL,
+        )
+        try:
+            self.api.validate(handle, self.path / name, directory=False, owner=True)
+            descriptor = msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY)
+        except BaseException:
+            self.api.close(handle)
+            raise
+        return os.fdopen(descriptor, "r+b")
+
     def atomic_write(self, name: str, data: bytes) -> None:
         name = _entry_name(name)
         self._inspect_optional(name)
@@ -597,7 +629,7 @@ class _WindowsDirectory:
                 raise FileExistsError("Could not allocate a profile temporary file.")
             self.api.validate(handle, self.path / temporary, directory=False, owner=True)
             self.api.write(handle, data)
-            self.api.rename(handle, self.handle, name)
+            self.api.rename_in_place(handle, name)
             renamed = True
         finally:
             if handle:
@@ -614,7 +646,7 @@ class _WindowsDirectory:
         self._inspect_optional(target)
         handle = self._open_regular(source, self.api.DELETE)
         try:
-            self.api.rename(handle, self.handle, target)
+            self.api.rename_in_place(handle, target)
         finally:
             self.api.close(handle)
 
@@ -654,6 +686,9 @@ class ProfileDirectory:
 
     def read_bytes(self, name: str, maximum: int) -> bytes:
         return self._backend.read_bytes(_entry_name(name), maximum)
+
+    def open_lock(self, name: str):
+        return self._backend.open_lock(_entry_name(name))
 
     def atomic_write(self, name: str, data: bytes) -> None:
         self._backend.atomic_write(_entry_name(name), data)
