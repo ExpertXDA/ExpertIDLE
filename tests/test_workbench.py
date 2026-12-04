@@ -1,4 +1,5 @@
 from __future__ import annotations
+import io
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import patch
 from expertidle.workbench import search_text, qt_ranges, format_source
 from expertidle.workbench_service import WorkbenchService
-from expertidle.gitservice import GitService
+from expertidle.gitservice import GitOutputLimitError, GitService, MAX_GIT_OUTPUT
 from expertidle.history import parse_history, commit
 
 
@@ -139,3 +140,35 @@ class HistoryBounds(unittest.TestCase):
         calls=[]
         result=history(lambda *args:calls.append(args),'root',offset=5000)
         self.assertEqual(result['items'],[]);self.assertFalse(result['more']);self.assertEqual(calls,[])
+
+
+class GitCommandBounds(unittest.TestCase):
+    class Stream(io.BytesIO):
+        def close(self):pass
+
+    class Process:
+        def __init__(self,stdout,stderr,returncode=None):
+            self.stdout=stdout;self.stderr=stderr;self.returncode=returncode
+        def poll(self):return self.returncode
+
+    def test_stdout_and_stderr_overflow_terminate_with_bounded_reads(self):
+        payload=b'x'*(MAX_GIT_OUTPUT+4096)
+        for output in ('stdout','stderr'):
+            streams={name:self.Stream(payload if name==output else b'') for name in ('stdout','stderr')}
+            process=self.Process(streams['stdout'],streams['stderr'])
+            def terminate(owned):owned.returncode=-9
+            with self.subTest(output=output), \
+                 patch('expertidle.gitservice.git_executable',return_value='git'), \
+                 patch('expertidle.process_owner.spawn_owned',return_value=process), \
+                 patch('expertidle.processes.kill_tree',side_effect=terminate) as kill:
+                with self.assertRaisesRegex(GitOutputLimitError,'превышает ограничение'):
+                    GitService.command('.', 'status')
+            self.assertEqual(streams[output].tell(),MAX_GIT_OUTPUT+1)
+            kill.assert_called_once_with(process)
+
+    def test_under_limit_output_is_preserved(self):
+        process=self.Process(self.Stream(b'normal output'),self.Stream(b''),returncode=0)
+        with patch('expertidle.gitservice.git_executable',return_value='git'), \
+             patch('expertidle.process_owner.spawn_owned',return_value=process), \
+             patch('expertidle.processes.kill_tree'):
+            self.assertEqual(GitService.command('.', 'status'),b'normal output')

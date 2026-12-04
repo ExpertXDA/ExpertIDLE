@@ -11,6 +11,31 @@ from functools import partial
 
 _git_executable=None
 _git_executable_lock=threading.Lock()
+MAX_GIT_OUTPUT=2*1024*1024
+_GIT_READ_CHUNK=64*1024
+
+
+class GitOutputLimitError(OSError):pass
+
+
+def _read_bounded(stream,chunks,overflow,errors,error_lock,alert):
+    """Drain one process pipe without retaining more than MAX_GIT_OUTPUT."""
+    total=0;read=getattr(stream,'read1',stream.read)
+    try:
+        while True:
+            chunk=read(min(_GIT_READ_CHUNK,MAX_GIT_OUTPUT-total+1))
+            if not chunk:return
+            remaining=MAX_GIT_OUTPUT-total
+            if len(chunk)>remaining:
+                if remaining:chunks.append(chunk[:remaining])
+                overflow.set();alert.set();return
+            chunks.append(chunk);total+=len(chunk)
+    except Exception as exc:
+        with error_lock:errors.append(exc)
+        alert.set()
+    finally:
+        try:stream.close()
+        except (OSError,ValueError):pass
 
 def git_executable():
     """Resolve Git once after first use; repeated PATH probes can hit slow drives."""
@@ -54,29 +79,34 @@ class GitService:
         env=os.environ.copy();env.update(GIT_TERMINAL_PROMPT='0',GIT_PAGER='cat',GIT_OPTIONAL_LOCKS='0',LC_ALL='C')
         flags={'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {'start_new_session':True}
         argv=[executable,'--no-pager','-c','core.fsmonitor=false',*args]
-        if cancel is None:
-            result=subprocess.run(argv,cwd=cwd,env=env,capture_output=True,timeout=timeout,**flags)
-        else:
-            if cancel.is_set():raise RuntimeError('Git отменён.')
-            from .processes import kill_tree
-            from .process_owner import spawn_owned
-            process=spawn_owned(argv,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,**flags)
-            deadline=time.monotonic()+timeout
-            try:
-                while True:
-                    if cancel.is_set():raise RuntimeError('Git отменён.')
-                    remaining=deadline-time.monotonic()
-                    if remaining<=0:raise subprocess.TimeoutExpired(argv,timeout)
-                    try:
-                        out,err=process.communicate(timeout=min(.1,remaining));break
-                    except subprocess.TimeoutExpired:continue
-                result=subprocess.CompletedProcess(argv,process.returncode,out,err)
-            finally:
-                kill_tree(process)
-                process.communicate()
-        if result.returncode:
-            raise RuntimeError(result.stderr.decode('utf-8','replace')[:2000] or result.stdout.decode('utf-8','replace')[:2000] or f'Git exit {result.returncode}')
-        return result.stdout[:2*1024*1024]
+        if cancel is not None and cancel.is_set():raise RuntimeError('Git отменён.')
+        from .processes import kill_tree
+        from .process_owner import spawn_owned
+        process=spawn_owned(argv,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,**flags)
+        chunks=[[],[]];overflow=threading.Event();alert=threading.Event();errors=[];error_lock=threading.Lock()
+        readers=[threading.Thread(target=_read_bounded,args=(stream,chunks[index],overflow,errors,error_lock,alert),daemon=True,name=f'ExpertIDLE-Git-{name}')
+                 for index,(name,stream) in enumerate((('stdout',process.stdout),('stderr',process.stderr)))]
+        for reader in readers:reader.start()
+        deadline=time.monotonic()+timeout
+        try:
+            while process.poll() is None:
+                if overflow.is_set():raise GitOutputLimitError('Вывод Git превышает ограничение 2 МиБ.')
+                with error_lock:
+                    if errors:raise errors[0]
+                if cancel is not None and cancel.is_set():raise RuntimeError('Git отменён.')
+                remaining=deadline-time.monotonic()
+                if remaining<=0:raise subprocess.TimeoutExpired(argv,timeout)
+                alert.wait(min(.05,remaining));alert.clear()
+        finally:
+            kill_tree(process)
+            for reader in readers:reader.join()
+        if overflow.is_set():raise GitOutputLimitError('Вывод Git превышает ограничение 2 МиБ.')
+        with error_lock:
+            if errors:raise errors[0]
+        out,err=(b''.join(parts) for parts in chunks)
+        if process.returncode:
+            raise RuntimeError(err.decode('utf-8','replace')[:2000] or out.decode('utf-8','replace')[:2000] or f'Git exit {process.returncode}')
+        return out
 
     @classmethod
     def execute(cls,task,*,cancel=None):
