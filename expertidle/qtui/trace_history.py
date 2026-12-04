@@ -377,7 +377,12 @@ class TraceHistory(QObject):
     def __init__(self,window):
         super().__init__(window);self.window=window;self.closed=False;self.running=False;self._stopping=False;self.run_id=None;self.origin=None;self.context={}
         self.requests={};self.generation=0;self.last=None;self.dialog=None;self.snapshot_dialog=None;self.view=None;self.wanted=None;self.select_request=None;self.summary={}
-        self.service=TraceService(notify=self.ready.emit);self.ready.connect(self.poll,Qt.ConnectionType.QueuedConnection)
+        self._poll_timer=QTimer(self)
+        self._poll_timer.setSingleShot(True)
+        self._poll_timer.setInterval(30)
+        self._poll_timer.timeout.connect(self.poll)
+        self.service=TraceService(notify=self.ready.emit)
+        self.ready.connect(self.schedule_poll,Qt.ConnectionType.QueuedConnection)
         self.model=EventTable(self);self.panel=History(self)
         self.dock=window.dock('trace','Time Travel',self.panel,Qt.DockWidgetArea.BottomDockWidgetArea)
         self.dock.visibilityChanged.connect(self.visibility_changed)
@@ -491,6 +496,12 @@ class TraceHistory(QObject):
             editor._trace_line=None;editor.update_selections();self.panel.notice.setText('Исходник изменён · значения относятся к сохранённому снимку запуска.')
     def editor_closed(self,editor):
         if self.origin is not None and self.origin() is editor:self.clear();self.last=None
+    def schedule_poll(self):
+        if self.closed:return
+        if not self.running:
+            self.poll()
+        elif not self._poll_timer.isActive():
+            self._poll_timer.start()
     def poll(self):
         if self.closed:return
         responses,state=self.service.drain()
@@ -592,7 +603,7 @@ class TraceHistory(QObject):
         self.snapshot_dialog=dialog;dialog.show()
     def dispose(self):
         if self.closed:return
-        self.closed=True;self.panel.stop_play()
+        self.closed=True;self._poll_timer.stop();self.panel.stop_play()
         for dialog in (self.dialog,self.snapshot_dialog):
             if dialog is not None and isValid(dialog):dialog.close()
         self.service.close();self.requests.clear();self.last=None;self.view=None

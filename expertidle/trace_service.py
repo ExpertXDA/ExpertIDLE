@@ -22,6 +22,7 @@ class TraceService:
         self.notify=notify;self.idle_seconds=idle_seconds
         self._condition=threading.Condition();self._queue=deque();self._pending=set();self._responses=deque()
         self._state=None;self._woken=False;self._thread=None;self._closed=False
+        self._notification_pending=False
         self._manager=WorkerManager(limits=WorkerLimits(max_workers=1,max_tasks=2,max_results=4),notify=self._wake)
         self._store=None;self._job=None;self._buffer=None;self._run_id=None;self._context={};self._discard=False
         self._source_pending={};self._source_warning=False
@@ -41,8 +42,12 @@ class TraceService:
         return identity
 
     def _notify(self):
-        callback=self.notify
-        if callback is not None:callback()
+        with self._condition:
+            callback=self.notify
+            if callback is None or self._closed or self._notification_pending:return
+            if self._state is None and not self._responses:return
+            self._notification_pending=True
+        callback()
 
     def _publish_state(self,status,**extra):
         with self._condition:
@@ -58,6 +63,7 @@ class TraceService:
             responses=list(self._responses);self._responses.clear()
             for response in responses:self._pending.discard(response['id'])
             state=self._state;self._state=None
+            self._notification_pending=False
         return responses,state
 
     def _loop(self):
