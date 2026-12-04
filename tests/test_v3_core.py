@@ -44,7 +44,24 @@ class DocumentsTests(unittest.TestCase):
     def test_scan_bounds_and_hidden(self):
         (self.root/'.git').mkdir();(self.root/'.git'/'bad.py').write_text('');(self.root/'a.py').write_text('');(self.root/'b.py').write_text('')
         files,limited=scan_project(self.root,1);self.assertEqual(len(files),1);self.assertTrue(limited)
-        self.assertNotIn('bad.py',[p.name for p in scan_project(self.root)[0]])
+        files,limited=scan_project(self.root);self.assertEqual([p.name for p in files],['a.py','b.py']);self.assertFalse(limited)
+    def test_scan_stops_streaming_oversized_directory(self):
+        seen=[]
+        class Entry:
+            def __init__(self,index):self.name=f'{index}.tmp'
+            def is_symlink(self):return False
+            def is_dir(self,follow_symlinks=False):return False
+        class Listing:
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def __iter__(self):
+                for index in range(5):seen.append(index);yield Entry(index)
+        with patch('expertidle.documents._SCAN_DIRECTORY_ENTRY_LIMIT',2),patch('expertidle.documents.os.scandir',return_value=Listing()):
+            files,limited=scan_project(self.root)
+        self.assertEqual(files,[]);self.assertTrue(limited);self.assertEqual(seen,[0,1,2])
+    def test_scan_cancellation_precedes_enumeration(self):
+        with patch('expertidle.documents.os.scandir') as scandir:
+            self.assertEqual(scan_project(self.root,cancelled=lambda:True),([],True));scandir.assert_not_called()
     def test_mutable_settings_are_not_shared(self):
         a=Settings(self.root/'a');b=Settings(self.root/'b');a.data['watches'].append('x');self.assertEqual(b.data['watches'],[])
 

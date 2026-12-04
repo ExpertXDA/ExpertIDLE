@@ -723,12 +723,12 @@ class Window(QMainWindow):
         if self._environment_manager is not None:self._environment_manager.project_changed()
         self.data['project']=str(self.project)
         self.file_model.setRootPath(str(self.project));self.file_tree.setRootIndex(self.file_model.index(str(self.project)));self.project_label.setText(self.project.name)
-        self.terminal.cwd=self.project;self.file_index=[];self._scan_generation+=1;generation=self._scan_generation
+        self.terminal.cwd=self.project;self.file_index=[];self._scan_generation+=1;generation=self._scan_generation;project=self.project
         if self.history_dialog is not None:self.history_dialog.close();self.history_dialog=None
         self.git_root=None;self.branch_status.hide();self.git_files.clear();self.diff.clear();self.branch_label.setText('Git: требуется разрешение')
         for editor in self.editors():editor.minimap.overview.set_project(str(self.project));editor.set_git_markers({})
         def scan():
-            try:paths,limited=scan_project(self.project);self.scanFinished.emit((generation,paths,limited))
+            try:paths,limited=scan_project(project,cancelled=lambda:generation!=self._scan_generation);self.scanFinished.emit((generation,paths,limited))
             except (OSError,RuntimeError):pass
         threading.Thread(target=scan,daemon=True).start()
         if save:

@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 import copy
+import os
 import re
+import time
 import uuid
 from .storage import MAX_FILE_BYTES, TextFile
 
@@ -91,20 +93,54 @@ def comment_text(text: str) -> str:
     return '\n'.join(s[:indent]+'# '+s[indent:] if s.strip() else s for s in lines)
 
 
-def scan_project(root, maximum=3000):
-    import os
+# Hard ceilings are checked before names are retained for bounded sorting.
+_SCAN_DIRECTORY_ENTRY_LIMIT = 4096
+_SCAN_NAME_BYTE_LIMIT = 2 * 1024 * 1024
+_SCAN_DEPTH_LIMIT = 64
+_SCAN_TIME_LIMIT = 5.0
+
+
+def scan_project(root, maximum=3000, *, cancelled=None):
     root = Path(root)
     skip = {'.git','.hg','.svn','__pycache__','node_modules','.venv','venv','.idea','.mypy_cache','.ruff_cache'}
     extensions = {'.py','.pyw','.txt','.md','.json','.toml','.yaml','.yml','.ini','.cfg','.csv','.html','.css','.js','.xml','.sh','.bat','.cmd','.gitignore'}
-    files=[]; count=0
-    for directory, dirs, names in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in skip and not (Path(directory)/d).is_symlink())
-        count += 1
-        if count > maximum: return files, True
-        for name in sorted(names):
-            path = Path(directory)/name
-            if path.is_symlink(): continue
-            if path.suffix.lower() in extensions or name in {'.gitignore','Dockerfile','Makefile'}:
-                files.append(path)
-                if len(files) >= maximum: return files, True
-    return files, False
+    files=[];directories=[(root,0)];directory_count=0;name_bytes=0;limited=False
+    deadline=time.monotonic()+_SCAN_TIME_LIMIT
+
+    def stopped():
+        return time.monotonic() >= deadline or (cancelled is not None and cancelled())
+
+    while directories:
+        if stopped() or directory_count >= maximum:return files,True
+        directory,depth=directories.pop();child_names=[];file_names=[];entry_count=0;exhausted=False
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if stopped():exhausted=True;break
+                    entry_count += 1;entry_name_bytes=len(os.fsencode(entry.name))
+                    if entry_count > _SCAN_DIRECTORY_ENTRY_LIMIT or name_bytes+entry_name_bytes > _SCAN_NAME_BYTE_LIMIT:
+                        exhausted=True;break
+                    name_bytes += entry_name_bytes
+                    try:
+                        if entry.is_symlink():continue
+                        if entry.is_dir(follow_symlinks=False):
+                            if entry.name not in skip:child_names.append(entry.name)
+                        elif Path(entry.name).suffix.lower() in extensions or entry.name in {'.gitignore','Dockerfile','Makefile'}:
+                            file_names.append(entry.name)
+                    except OSError:continue
+        except OSError:continue
+        directory_count += 1
+        for name in sorted(file_names):
+            files.append(directory/name)
+            if len(files) >= maximum:return files,True
+        if exhausted:return files,True
+        child_names.sort()
+        if child_names and depth >= _SCAN_DEPTH_LIMIT:
+            limited=True;continue
+        queued=[]
+        for name in child_names:
+            if directory_count+len(directories)+len(queued) >= maximum:
+                limited=True;break
+            queued.append((directory/name,depth+1))
+        directories.extend(reversed(queued))
+    return files,limited
