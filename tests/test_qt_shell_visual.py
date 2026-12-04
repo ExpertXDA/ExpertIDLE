@@ -82,7 +82,7 @@ class QtShellVisualTests(unittest.TestCase):
         c=Console(Motion(True),settings=self.window.settings)
         self.assertEqual(c.input.history,['value=42']);self.assertEqual(c.input.toPlainText(),'for i in range(3):\n    ');c.shutdown();c.deleteLater()
     def test_deep_console_session_is_quarantined(self):
-        settings=Settings(self.root/'malformed-console');settings.directory.mkdir(parents=True)
+        settings=Settings(self.root/'malformed-console')
         path=settings.directory/'console-session.json';path.write_bytes(b'['*40+b'0'+b']'*40)
         c=Console(Motion(True),settings=settings)
         self.assertEqual(c.input.history,[]);self.assertEqual(c.input.toPlainText(),'')
