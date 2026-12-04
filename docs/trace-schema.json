@@ -1,0 +1,671 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:expertidle:eid-trace-1:event",
+  "title": "eid-trace-1 recorded event",
+  "description": "Event contract only. Cross-event references, portable paths, hashes, total bytes and depth need reader validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999
+    },
+    "time_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "thread_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frame_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parent": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "depth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 511
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 4096,
+      "minLength": 1
+    },
+    "line": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "function": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "event": {
+      "enum": [
+        "call",
+        "line",
+        "return",
+        "exception",
+        "stdout",
+        "stderr"
+      ]
+    },
+    "locals": {
+      "$ref": "#/$defs/locals"
+    },
+    "return": {
+      "$ref": "#/$defs/value"
+    },
+    "suspended": {
+      "type": "boolean"
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "arguments": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "output": {
+      "type": "string",
+      "maxLength": 4096
+    }
+  },
+  "required": [
+    "index",
+    "time_ns",
+    "thread_id",
+    "frame_id",
+    "parent",
+    "depth",
+    "path",
+    "line",
+    "function",
+    "event",
+    "locals"
+  ],
+  "$defs": {
+    "value": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "none"
+            },
+            "value": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "bool"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "int"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]{0,451})$"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "int"
+            },
+            "bits": {
+              "type": "integer",
+              "minimum": 1501
+            },
+            "truncated": {
+              "const": true
+            },
+            "reason": {
+              "const": "integer_size"
+            }
+          },
+          "required": [
+            "kind",
+            "bits",
+            "truncated",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "float"
+            },
+            "value": {
+              "$ref": "#/$defs/float"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "complex"
+            },
+            "value": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/float"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "str"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "size",
+            "truncated"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "bytes"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^([0-9a-f]{2})*$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "size",
+            "truncated"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "object"
+            },
+            "type": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "kind",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "reference"
+            },
+            "ref": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "omitted"
+            },
+            "reason": {
+              "enum": [
+                "bytes",
+                "nodes"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "list"
+            },
+            "ref": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "reason": {
+              "enum": [
+                "depth",
+                "items",
+                "bytes",
+                "nodes",
+                "mutated"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "size",
+            "items",
+            "truncated"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "tuple"
+            },
+            "ref": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "reason": {
+              "enum": [
+                "depth",
+                "items",
+                "bytes",
+                "nodes",
+                "mutated"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "size",
+            "items",
+            "truncated"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "dict"
+            },
+            "ref": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "$ref": "#/$defs/value"
+                }
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "reason": {
+              "enum": [
+                "depth",
+                "items",
+                "bytes",
+                "nodes",
+                "mutated"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "size",
+            "items",
+            "truncated"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "set"
+            },
+            "ref": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "unordered": {
+              "const": true
+            },
+            "reason": {
+              "enum": [
+                "depth",
+                "items",
+                "bytes",
+                "nodes",
+                "mutated"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "size",
+            "items",
+            "truncated",
+            "unordered"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "frozenset"
+            },
+            "ref": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "unordered": {
+              "const": true
+            },
+            "reason": {
+              "enum": [
+                "depth",
+                "items",
+                "bytes",
+                "nodes",
+                "mutated"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "size",
+            "items",
+            "truncated",
+            "unordered"
+          ]
+        }
+      ]
+    },
+    "locals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "nodes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2048
+        },
+        "reason": {
+          "enum": [
+            "scan",
+            "variables",
+            "identifier",
+            "bytes",
+            "nodes",
+            "mutated"
+          ]
+        },
+        "scope": {
+          "const": "compiled_locals"
+        }
+      },
+      "required": [
+        "values",
+        "truncated",
+        "nodes"
+      ]
+    },
+    "float": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^(-?inf|nan|-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?)$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "return"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "return",
+          "suspended"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "return"
+              ]
+            },
+            {
+              "required": [
+                "suspended"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "exception"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "exception"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "exception"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
