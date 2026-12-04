@@ -274,7 +274,7 @@ class Window(QMainWindow):
         from .project_tree import ProjectTreeView
         self.file_tree=ProjectTreeView(self.motion);self.file_tree.setModel(self.file_model);self.file_tree.setHeaderHidden(True);self.file_tree.setAnimated(not self.motion.reduced);self.file_tree.setIndentation(16)
         for col in (1,2,3):self.file_tree.hideColumn(col)
-        self.file_tree.doubleClicked.connect(lambda index:self.open_path(Path(self.file_model.filePath(index))) if not self.file_model.isDir(index) else None)
+        self.file_tree.doubleClicked.connect(lambda index:self.open_project_path(Path(self.file_model.filePath(index))) if not self.file_model.isDir(index) else None)
         box.addWidget(self.file_tree,1);self.dock('project','Проект',project,Qt.DockWidgetArea.LeftDockWidgetArea)
         self.console=Console(self.motion,settings=self.settings);self.console.interruptRequested.connect(self.console_interrupt);self.console.assistRequested.connect(self.console_assist);self.console.submitted.connect(self.console_submit);self.console.eofRequested.connect(self.console_eof);self.console.restartRequested.connect(self.restart_kernel);self.console.output.location.connect(self.open_location)
         self.dock('console','Консоль Python',self.console,Qt.DockWidgetArea.BottomDockWidgetArea)
@@ -587,6 +587,13 @@ class Window(QMainWindow):
                 self.workspace_stack.setCurrentWidget(self.tabs);self.tabs.setCurrentWidget(editor);self.active_changed();editor.setFocus();return editor
         try:return self.add_document(Document.load(path))
         except (OSError,ValueError,UnicodeError,SyntaxError) as exc:self.error(f'{path.name}: {exc}');return None
+    def open_project_path(self,path):
+        candidate=Path(path).expanduser()
+        try:target=candidate.resolve()
+        except (OSError,RuntimeError) as exc:self.error(f'{candidate.name}: {exc}');return None
+        if not target.is_relative_to(self.project):
+            self.error(f'{candidate.name}: нельзя открыть файл за пределами проекта.');return None
+        return self.open_path(target)
     def open_location(self,path,line):
         if path.startswith('<'):return
         editor=self.open_path(path)

@@ -217,6 +217,27 @@ class NavigationTreeTests(unittest.TestCase):
         self.until(lambda:m.rowCount(v.rootIndex())==4,8000)
         self.until(lambda:a.selection==a.row_rect(v.currentIndex()))
         self.assertEqual(m.fileName(v.currentIndex()),'m_0002.py')
+    def test_project_tree_rejects_external_symlink(self):
+        p=self.project();outside=self.base/'outside.py';outside.write_text('external = True\n')
+        link=p/'linked.py'
+        try:link.symlink_to(outside)
+        except (NotImplementedError,OSError):self.skipTest('symbolic links are unavailable')
+        self.until(lambda:self.w.file_model.index(str(link)).isValid())
+        index=self.w.file_model.index(str(link))
+        before={e.model.file.path for e in self.w.editors()}
+        self.w.file_tree.doubleClicked.emit(index)
+        self.assertEqual({e.model.file.path for e in self.w.editors()},before)
+        self.assertNotIn(outside.resolve(),before);self.assertIn('за пределами проекта',self.w._last_error)
+    def test_project_tree_opens_regular_file(self):
+        p=self.project();path=p/'ordinary.py';path.write_text('ordinary = True\n')
+        self.until(lambda:self.w.file_model.index(str(path)).isValid())
+        index=self.w.file_model.index(str(path))
+        self.w.file_tree.doubleClicked.emit(index)
+        self.until(lambda:self.w.editor().model.file.path==path.resolve())
+    def test_unrestricted_opener_still_opens_external_file(self):
+        self.project();outside=self.base/'outside.py';outside.write_text('external = True\n')
+        editor=self.w.open_path(outside)
+        self.assertIsNotNone(editor);self.assertEqual(editor.model.file.path,outside.resolve())
     def test_large_directory_stays_interactive_with_real_model(self):
         p=self.project(600);v=self.w.file_tree;m=self.w.file_model
         idx=m.index(str(p/'m_0500.py'));v.setCurrentIndex(idx);v.scrollTo(idx);QTest.qWait(60)
