@@ -9,7 +9,11 @@ import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
-from expertidle.distribution import (activate,discard_staged_archive,ensure_install_root,extract_archive,inspect_archive,load_state,read_manifest,rollback,safe_relative,sha256,stage_archive,stage_release,verify_directory)
+from expertidle.distribution import (
+    MAX_ARCHIVE_BYTES, MAX_DIRECTORY_BYTES, MAX_FILES, activate, discard_staged_archive,
+    ensure_install_root, extract_archive, inspect_archive, load_state, read_manifest,
+    rollback, safe_relative, sha256, stage_archive, stage_release, verify_directory,
+)
 from expertidle.runtime import requirements_name,supports_version,console_python
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -67,6 +71,26 @@ class DistributionTests(unittest.TestCase):
     def test_malformed_archive_digest_rejected(self):
         package(self.root/'src');selected=archive(self.root/'src',self.root/'selected.eidupdate')
         with self.assertRaisesRegex(ValueError,'Некорректная контрольная сумма'):inspect_archive(selected,expected_sha256='A'*64)
+    def test_zip_directory_limits_run_before_zipfile(self):
+        eocd=lambda count,size,offset=0:struct.pack('<4s4H2IH',b'PK\x05\x06',0,0,count,count,size,offset,0)
+        central=struct.pack('<4s24x4H10x',b'PK\x01\x02',0,0,0,0)
+        cases={
+            'too-many':eocd(MAX_FILES+2,0),
+            'oversized-directory':eocd(1,MAX_DIRECTORY_BYTES+1),
+            'zip64':struct.pack('<4s4H2IH',b'PK\x05\x06',0,0,0xffff,0xffff,0xffffffff,0xffffffff,0),
+            'hidden-record':central*2+eocd(1,len(central)*2),
+        }
+        for name,raw in cases.items():
+            path=self.root/(name+'.eidupdate');path.write_bytes(raw)
+            with self.subTest(name=name),patch('expertidle.distribution.zipfile.ZipFile') as parser:
+                with self.assertRaises(ValueError):inspect_archive(path)
+                parser.assert_not_called()
+    def test_zip_file_size_limit_runs_before_zipfile(self):
+        path=self.root/'oversized.eidupdate';path.write_bytes(b'not a ZIP')
+        with patch('expertidle.distribution.os.fstat') as metadata,patch('expertidle.distribution.zipfile.ZipFile') as parser:
+            metadata.return_value.st_size=MAX_ARCHIVE_BYTES+1
+            with self.assertRaises(ValueError):inspect_archive(path)
+            parser.assert_not_called()
     def test_zip_unlisted_file_rejected(self):
         package(self.root/'src');z=archive(self.root/'src',self.root/'bad.eidupdate')
         with zipfile.ZipFile(z,'a') as f:f.writestr('extra.py','x')

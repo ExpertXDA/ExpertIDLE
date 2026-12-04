@@ -3,6 +3,7 @@ Checksums detect damaged packages; they are NOT publisher signatures.
 No network polling, remote execution or automatic installation occurs here.
 """
 from __future__ import annotations
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
@@ -11,6 +12,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import struct
 import tempfile
 import uuid
 import zipfile
@@ -19,8 +21,14 @@ from .storage import atomic_write
 PRODUCT='ExpertIDLE'
 MAX_BYTES=300*1024*1024
 MAX_FILES=10000
+# release.json is capped at 4 MiB; this leaves room for generated ZIP headers,
+# UTF-8 names and compression overhead without permitting unbounded metadata.
+MAX_ARCHIVE_BYTES=320*1024*1024
+MAX_DIRECTORY_BYTES=8*1024*1024
 MANIFEST='release.json'
 MARKER='.expertidle-install.json'
+_EOCD=struct.Struct('<4s4H2IH')
+_CENTRAL_ENTRY=struct.Struct('<4s24x4H10x')
 
 
 def safe_relative(name: str) -> PurePosixPath:
@@ -62,14 +70,33 @@ def sha256(path):
     with Path(path).open('rb') as stream:return _stream_sha256(stream)
 
 
+def _archive_stream(path: Path):
+    flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NONBLOCK', 0)
+    return os.fdopen(os.open(path, flags), 'rb')
+
+
+def _archive_size(stream) -> int:
+    metadata = os.fstat(stream.fileno())
+    size = metadata.st_size
+    if not (_EOCD.size <= size <= MAX_ARCHIVE_BYTES and stat.S_ISREG(metadata.st_mode)):
+        raise ValueError('Недопустимый размер пакета обновления')
+    return size
+
+
 def stage_archive(archive: Path) -> tuple[Path,str]:
     """Copy an approval candidate away from its mutable source pathname."""
     directory=Path(tempfile.mkdtemp(prefix='ExpertIDLE-approved-update-'))
     staged=directory/'package.eidupdate';digest=hashlib.sha256()
     try:
-        with Path(archive).open('rb') as source,staged.open('xb') as target:
-            for block in iter(lambda:source.read(1024*1024),b''):
-                target.write(block);digest.update(block)
+        with _archive_stream(archive) as source, staged.open('xb') as target:
+            _archive_size(source)
+            remaining = MAX_ARCHIVE_BYTES
+            for block in iter(lambda: source.read(min(1024 * 1024, remaining + 1)), b''):
+                remaining -= len(block)
+                if remaining < 0:
+                    raise ValueError('Недопустимый размер пакета обновления')
+                target.write(block)
+                digest.update(block)
         return staged,digest.hexdigest()
     except BaseException:
         shutil.rmtree(directory,ignore_errors=True);raise
@@ -124,22 +151,67 @@ def _inspect_open_archive(z: zipfile.ZipFile) -> dict:
     return info
 
 
-def inspect_archive(archive: Path,*,expected_sha256: str | None=None) -> dict:
-    with Path(archive).open('rb') as stream:
-        _verify_archive_identity(stream,expected_sha256)
-        with zipfile.ZipFile(stream) as z:return _inspect_open_archive(z)
+def _check_central_directory(stream) -> int:
+    size=_archive_size(stream)
+    tail_size=min(size,_EOCD.size+0xffff)
+    stream.seek(-tail_size,2);tail=stream.read(tail_size);index=len(tail)
+    while True:
+        index=tail.rfind(b'PK\x05\x06',0,index)
+        if index<0:raise ValueError('Не найдена центральная директория ZIP')
+        if index+_EOCD.size<=len(tail):
+            fields=_EOCD.unpack_from(tail,index)
+            if index+_EOCD.size+fields[-1]==len(tail):break
+    _,disk,directory_disk,disk_count,count,directory_size,directory_offset,_=fields
+    eocd_offset=size-tail_size+index
+    if disk or directory_disk or disk_count!=count:raise ValueError('Многотомные ZIP-пакеты не поддерживаются')
+    if count==0xffff or directory_size==0xffffffff or directory_offset==0xffffffff:
+        raise ValueError('ZIP64-пакеты обновления не поддерживаются')
+    if count>MAX_FILES+1:raise ValueError('Слишком много файлов')
+    if directory_size>MAX_DIRECTORY_BYTES:raise ValueError('Центральная директория ZIP слишком большая')
+    if directory_offset+directory_size!=eocd_offset:raise ValueError('Некорректные границы центральной директории ZIP')
+    stream.seek(directory_offset)
+    for _ in range(count):
+        header=stream.read(_CENTRAL_ENTRY.size)
+        if len(header)!=_CENTRAL_ENTRY.size:raise ValueError('Повреждённая центральная директория ZIP')
+        signature,name_size,extra_size,comment_size,entry_disk=_CENTRAL_ENTRY.unpack(header)
+        if signature!=b'PK\x01\x02' or entry_disk:raise ValueError('Неподдерживаемая запись центральной директории ZIP')
+        next_offset=stream.tell()+name_size+extra_size+comment_size
+        if next_offset>eocd_offset:raise ValueError('Повреждённая центральная директория ZIP')
+        stream.seek(next_offset)
+    if stream.tell()!=eocd_offset:raise ValueError('Количество записей центральной директории ZIP не совпадает')
+    stream.seek(0)
+    return count
 
 
-def extract_archive(archive: Path,destination: Path,*,expected_sha256: str | None=None) -> dict:
-    with Path(archive).open('rb') as stream:
-        _verify_archive_identity(stream,expected_sha256)
+@contextmanager
+def _open_archive(archive: Path, expected_sha256: str | None = None):
+    """Read bounded ZIP metadata and authenticate the already opened archive."""
+    with _archive_stream(archive) as stream:
+        count = _check_central_directory(stream)
+        _verify_archive_identity(stream, expected_sha256)
         with zipfile.ZipFile(stream) as z:
-            info=_inspect_open_archive(z);destination=Path(destination)
-            destination.mkdir(parents=True,exist_ok=True)
-            if any(destination.iterdir()):raise ValueError('Папка распаковки должна быть пустой')
-            for name in [*info['files'],MANIFEST]:
-                target=destination/name;target.parent.mkdir(parents=True,exist_ok=True)
-                with z.open(name) as src,target.open('xb') as out:shutil.copyfileobj(src,out)
+            if len(z.infolist()) != count:
+                raise ValueError('Количество файлов ZIP не совпадает')
+            yield z
+
+
+def inspect_archive(archive: Path, *, expected_sha256: str | None = None) -> dict:
+    with _open_archive(archive, expected_sha256) as z:
+        return _inspect_open_archive(z)
+
+
+def extract_archive(archive: Path, destination: Path, *, expected_sha256: str | None = None) -> dict:
+    with _open_archive(archive, expected_sha256) as z:
+        info = _inspect_open_archive(z)
+        destination = Path(destination)
+        destination.mkdir(parents=True, exist_ok=True)
+        if any(destination.iterdir()):
+            raise ValueError('Папка распаковки должна быть пустой')
+        for name in [*info['files'], MANIFEST]:
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(name) as source, target.open('xb') as output:
+                shutil.copyfileobj(source, output)
     verify_directory(destination)
     return info
 
