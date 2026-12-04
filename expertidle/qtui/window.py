@@ -36,11 +36,13 @@ from ..workbench_service import WorkbenchService
 QMenu = MotionMenu
 from .design import MotionSlider
 from .effects import Surface,Reveal,DockPreview,MotionBand,SessionStatus,floating_shadow
-from .panes import Console,VariableTree,Terminal,Output,Palette,layout
+from .console import Console
+from .panes import Palette, VariableTree, layout
+from .terminal import Terminal
 from ..documents import Document,selection_source,scan_project,comment_text
 from ..storage import Settings,TextFile,FileChangedError,config_directory
 from ..kernel import Kernel,default_interpreter
-from ..recovery import RecoveryStore,SnapshotService
+from .workspace_session import WorkspaceSession
 from ..analysis_service import AnalysisService
 from ..gitservice import GitService
 from ..debugger import DAPClient
@@ -88,7 +90,6 @@ class Window(QMainWindow):
         self._code_actions=None;self._trace_history=None;self._algorithm_visualizer=None;self._test_explorer=None;self._environment_manager=None
         self._snippet_versions={os.path.normcase(os.path.abspath(path)):tuple(sys.version_info[:2])
                                 for path in (sys.executable,getattr(sys,'_base_executable',sys.executable))}
-        self.recovery=RecoveryStore(self.settings.directory);self.snapshots=SnapshotService(self.recovery)
         self.pending_run=None;self.pending_console=None;self.pending_inspection={};self.dap_pending={}
         self.debug_thread=None;self.debug_frame=None;self.debug_started=False;self.debug_launch_data=None;self.debug_init=False
         self._closing=False;self._removing_tab=False;self._restoring=True;self._last_kernel_state='';self._last_error='';self.git_root=None;self.file_index=[]
@@ -114,7 +115,7 @@ class Window(QMainWindow):
         self.window_transition.prepare()
         self.setWindowTitle('ExpertIDLE')
         self.setWindowIcon(app_icon());self.resize(1500,980);self.setMinimumSize(1000,680)
-        self.setDockNestingEnabled(True);self.setAnimated(not self.motion.reduced)
+        self.setDockNestingEnabled(True)
         self.setDockOptions(QMainWindow.DockOption.AllowNestedDocks|QMainWindow.DockOption.AllowTabbedDocks|QMainWindow.DockOption.GroupedDragging|QMainWindow.DockOption.AnimatedDocks)
         self.setAnimated(not self.motion.reduced)
         self.setCorner(Qt.Corner.BottomLeftCorner,Qt.DockWidgetArea.BottomDockWidgetArea)
@@ -124,9 +125,8 @@ class Window(QMainWindow):
         from .docking import DockDragController
         self.dock_drag=DockDragController(self)
         self.build_menus();self.build_status();self.notifications=Notifications(self,self.motion);self.build_activity_bar();self.install_focus_borders()
-        self.snapshot_timer=QTimer(self);self.snapshot_timer.setSingleShot(True);self.snapshot_timer.setInterval(650);self.snapshot_timer.timeout.connect(self.snapshot)
+        self.session = WorkspaceSession(self)
         self.poll_timer=QTimer(self);self.poll_timer.setInterval(30);self.poll_timer.timeout.connect(self.poll);self.poll_timer.start()
-        self.safety_timer=QTimer(self);self.safety_timer.setInterval(5000);self.safety_timer.timeout.connect(self.snapshot);self.safety_timer.start()
         self.set_project(self.project,save=False)
         if restore:self.restore_session()
         if not self.editors():
@@ -655,7 +655,7 @@ class Window(QMainWindow):
         self.update_tab(editor)
         if hasattr(self,'find_bar'):self.find_bar.document_changed(editor)
         if editor is self.editor():self.gutter_timer.start()
-        if hasattr(self,'snapshot_timer'):self.snapshot_timer.start()
+        if hasattr(self,'session'):self.session.debounce.start()
     def active_changed(self,*_):
         editor=self.editor()
         if self._code_actions is not None:self._code_actions.context_changed()
@@ -836,45 +836,20 @@ class Window(QMainWindow):
         identity,line,column=item.data(0,Qt.ItemDataRole.UserRole);editor=next((e for e in self.editors() if e.model.identity==identity),None)
         if editor:self.tabs.setCurrentWidget(editor);editor.go_to(line,column)
 
+    @property
+    def recovery(self):
+        return self.session.recovery
+
+    @property
+    def snapshots(self):
+        return self.session.snapshots
+
     def snapshot(self, *, clean_exit=False):
-        if self._restoring or self._closing or getattr(self, '_exit_prepared', False):
-            return
-        self.snapshots.submit([editor.model.snapshot() for editor in self.editors()],
-                              self.tabs.currentIndex(), clean_exit=clean_exit)
+        if not (self._restoring or self._closing or getattr(self, '_exit_prepared', False)):
+            self.session.capture(clean_exit=clean_exit)
 
     def restore_session(self):
-        snapshot=self.recovery.load()
-        if snapshot:
-            clean_exit = snapshot.get('clean_exit') is True
-            dirty=any(d.get('dirty') for d in snapshot['documents'])
-            choice=QMessageBox.StandardButton.Yes
-            if dirty and not clean_exit:choice=QMessageBox.question(self,'Восстановление кода','Найден снимок с несохранённым кодом. Восстановить вкладки? Исходные файлы не будут перезаписаны.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.Yes)
-            if choice==QMessageBox.StandardButton.Yes:
-                active_editor = None
-                for index, data in enumerate(snapshot['documents']):
-                    try:
-                        editor = self.add_document(Document.restore(data, reopen=clean_exit))
-                        if index == snapshot.get('active', 0):
-                            active_editor = editor
-                    except (OSError,ValueError,TypeError,KeyError) as exc:self.error('Восстановление: '+str(exc))
-                if active_editor is not None:
-                    self.tabs.setCurrentWidget(active_editor)
-                    active_editor.setFocus()
-                return
-            # Retain a separate archive when the user declines restoring the session.
-            try:
-                source=self.recovery.directory/'session.json'
-                if source.exists():source.replace(self.recovery.directory/f'declined-{int(time.time())}.json')
-            except OSError as exc:self.error(exc)
-        active_editor = None
-        for path in self.data['files']:
-            if Path(path).is_file():
-                editor = self.open_path(path)
-                if path == self.data['active']:
-                    active_editor = editor
-        if active_editor is not None:
-            self.tabs.setCurrentWidget(active_editor)
-            active_editor.setFocus()
+        self.session.restore()
 
     def choose_interpreter(self):
         path,_=QFileDialog.getOpenFileName(self,'Выбрать python.exe / интерпретатор venv',str(Path(self.interpreter).parent),'Python (python*.exe python python3 python3.*);;Все файлы (*)')
@@ -1360,29 +1335,11 @@ class Window(QMainWindow):
             transition=getattr(self,'window_transition',None)
             if transition and transition.closing:event.ignore();return
             self.shutdown();event.accept();return
-        dirty=any(e.model.dirty for e in self.editors())
-        if dirty:
-            box = QMessageBox(self)
-            box.setWindowTitle('Несохранённый код')
-            box.setText('Сохрани изменения в файлы или оставь их в сессии ExpertIDLE. Вкладки откроются при следующем запуске.')
-            save = box.addButton('Сохранить все', QMessageBox.ButtonRole.AcceptRole)
-            recover = box.addButton('Выйти с черновиками', QMessageBox.ButtonRole.ActionRole)
-            cancel = box.addButton('Отмена', QMessageBox.ButtonRole.RejectRole)
-            box.setDefaultButton(save)
-            box.setEscapeButton(cancel)
-            box.exec()
-            clicked = box.clickedButton()
-            if clicked not in (save, recover) or (clicked is save and not self.save_all()):
-                event.ignore()
-                return
+        if not self.session.confirm_close():
+            event.ignore()
+            return
         try:
-            active = self.tabs.currentWidget()
-            active_path = active.model.file.path if active is not None else None
-            self.data.update(files=[str(e.model.file.path) for e in self.editors() if e.model.file.path],project=str(self.project),interpreter=self.interpreter,
-                active=str(active_path) if active_path else '',
-                qt_state=bytes(self.saveState(3).toBase64()).decode(),qt_geometry=bytes(self.saveGeometry().toBase64()).decode(),window_maximized=self.isMaximized())
-            self.settings.save()
-            self.snapshot(clean_exit=True);self.snapshots.flush(timeout=8)
+            self.session.persist()
         except (OSError,ValueError,TimeoutError) as exc:
             QMessageBox.critical(self,'Не удалось сохранить сессию',str(exc)+'\nОкно оставлено открытым.');event.ignore();return
         self._exit_prepared=True
@@ -1413,7 +1370,7 @@ class Window(QMainWindow):
             if controller:controller.dispose()
         self.action_motion.dispose();self.surface_transitions.finish_all();self.surface_transitions.dispose();self.workbench.close();self.notifications.clear();self.find_bar.timer.stop();
         if self.history_dialog is not None:self.history_dialog.close()
-        self.gutter_timer.stop();self.dock_drag.cancel();self.poll_timer.stop();self.snapshot_timer.stop();self.safety_timer.stop()
+        self.gutter_timer.stop();self.dock_drag.cancel();self.poll_timer.stop();self.session.stop_timers()
         for editor in self.editors():
             editor.end_snippet()
             editor.analysis_timer.stop()

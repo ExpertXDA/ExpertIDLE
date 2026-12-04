@@ -1,4 +1,4 @@
-"""Offline, task-oriented help for implemented behavior, not release advertising."""
+"""Built-in help for editor commands and workflows."""
 from __future__ import annotations
 from PySide6.QtCore import Qt,Property,QRectF,QSignalBlocker
 from PySide6.QtGui import QColor,QPainter

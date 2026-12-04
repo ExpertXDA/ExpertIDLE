@@ -1,4 +1,4 @@
-"""Product identity separated from usable offline help and technical reports."""
+"""Version, credits, and runtime information."""
 from __future__ import annotations
 import platform
 from PySide6.QtCore import Qt,qVersion
