@@ -1,0 +1,2 @@
+# Optional; used only for assembling the real Qt capture frames into a GIF.
+Pillow>=11,<13

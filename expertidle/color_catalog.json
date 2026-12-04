@@ -1,0 +1,1371 @@
+{
+  "tokens": {
+    "base.bg": {
+      "label": "Фон приложения",
+      "group": "Поверхности",
+      "default": "#090B12",
+      "alpha": false
+    },
+    "base.panel": {
+      "label": "Поверхность панели",
+      "group": "Поверхности",
+      "default": "#131521",
+      "alpha": false
+    },
+    "base.raised": {
+      "label": "Приподнятая поверхность",
+      "group": "Поверхности",
+      "default": "#1B1E2F",
+      "alpha": false
+    },
+    "base.hover": {
+      "label": "Наведение",
+      "group": "Поверхности",
+      "default": "#252A40",
+      "alpha": false
+    },
+    "base.line": {
+      "label": "Граница",
+      "group": "Поверхности",
+      "default": "#30354B",
+      "alpha": false
+    },
+    "base.muted": {
+      "label": "Вторичный текст",
+      "group": "Текст",
+      "default": "#ACB2CD",
+      "alpha": false
+    },
+    "base.faint": {
+      "label": "Приглушённый текст",
+      "group": "Текст",
+      "default": "#707A98",
+      "alpha": false
+    },
+    "base.white": {
+      "label": "Основной текст",
+      "group": "Текст",
+      "default": "#F3F5FF",
+      "alpha": false
+    },
+    "base.cyan": {
+      "label": "Основной акцент",
+      "group": "Акценты",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "base.pink": {
+      "label": "Второй акцент",
+      "group": "Акценты",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "base.violet": {
+      "label": "Лиловый акцент",
+      "group": "Акценты",
+      "default": "#C8B6FF",
+      "alpha": false
+    },
+    "base.green": {
+      "label": "Успех",
+      "group": "Акценты",
+      "default": "#A8DFC0",
+      "alpha": false
+    },
+    "base.amber": {
+      "label": "Предупреждение",
+      "group": "Акценты",
+      "default": "#F4D18F",
+      "alpha": false
+    },
+    "editor.background": {
+      "label": "Редактор · фон",
+      "group": "Редактор",
+      "default": "#111521",
+      "alpha": false
+    },
+    "editor.text": {
+      "label": "Редактор · текст",
+      "group": "Редактор",
+      "default": "#F3F5FF",
+      "alpha": false
+    },
+    "editor.selection": {
+      "label": "Выделение · фон",
+      "group": "Редактор",
+      "default": "#3A4764",
+      "alpha": false
+    },
+    "editor.selection_text": {
+      "label": "Выделение · текст",
+      "group": "Редактор",
+      "default": "#F3F5FF",
+      "alpha": false
+    },
+    "editor.line": {
+      "label": "Активная строка",
+      "group": "Редактор",
+      "default": "#1D2D40",
+      "alpha": false
+    },
+    "editor.gutter": {
+      "label": "Номера строк",
+      "group": "Редактор",
+      "default": "#707A98",
+      "alpha": false
+    },
+    "syntax.keyword": {
+      "label": "Ключевое слово",
+      "group": "Синтаксис",
+      "default": "#C8B6FF",
+      "alpha": false
+    },
+    "syntax.string": {
+      "label": "Строка",
+      "group": "Синтаксис",
+      "default": "#A8DFC0",
+      "alpha": false
+    },
+    "syntax.number": {
+      "label": "Число",
+      "group": "Синтаксис",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "syntax.comment": {
+      "label": "Комментарий",
+      "group": "Синтаксис",
+      "default": "#8490AD",
+      "alpha": false
+    },
+    "syntax.builtin": {
+      "label": "Встроенное имя",
+      "group": "Синтаксис",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "syntax.bracket": {
+      "label": "Скобки",
+      "group": "Синтаксис",
+      "default": "#DCE3F8",
+      "alpha": false
+    },
+    "shell.background": {
+      "label": "Shell · фон",
+      "group": "Консоль",
+      "default": "#111521",
+      "alpha": false
+    },
+    "shell.text": {
+      "label": "Shell · вывод",
+      "group": "Консоль",
+      "default": "#F3F5FF",
+      "alpha": false
+    },
+    "shell.prompt": {
+      "label": "Shell · приглашение",
+      "group": "Консоль",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "shell.input": {
+      "label": "Shell · поле ввода",
+      "group": "Консоль",
+      "default": "#141C2A",
+      "alpha": false
+    },
+    "shell.error": {
+      "label": "Shell · ошибка",
+      "group": "Консоль",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "terminal.background": {
+      "label": "Терминал · фон",
+      "group": "Консоль",
+      "default": "#0C1420",
+      "alpha": false
+    },
+    "terminal.text": {
+      "label": "Терминал · обычный текст",
+      "group": "Консоль",
+      "default": "#F3F5FF",
+      "alpha": false
+    },
+    "popup.background": {
+      "label": "Меню и списки · фон",
+      "group": "Поверхности",
+      "default": "#1B1E2F",
+      "alpha": false
+    },
+    "dialog.background": {
+      "label": "Диалог · фон",
+      "group": "Поверхности",
+      "default": "#131521",
+      "alpha": false
+    },
+    "tooltip.background": {
+      "label": "Подсказка · фон",
+      "group": "Поверхности",
+      "default": "#252A40",
+      "alpha": false
+    },
+    "focus": {
+      "label": "Контур фокуса",
+      "group": "Состояния",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "error": {
+      "label": "Ошибка",
+      "group": "Состояния",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "debug.current": {
+      "label": "Текущая строка отладки",
+      "group": "Состояния",
+      "default": "#F4D18F",
+      "alpha": false
+    },
+    "debug.breakpoint": {
+      "label": "Точка останова",
+      "group": "Состояния",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "git.added": {
+      "label": "Git · добавление",
+      "group": "Состояния",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "git.modified": {
+      "label": "Git · изменение",
+      "group": "Состояния",
+      "default": "#C8B6FF",
+      "alpha": false
+    },
+    "git.deleted": {
+      "label": "Git · удаление",
+      "group": "Состояния",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "motion.trail": {
+      "label": "Световой след",
+      "group": "Эффекты",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "motion.aurora_start": {
+      "label": "Сияние · начало",
+      "group": "Эффекты",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "motion.aurora_end": {
+      "label": "Сияние · конец",
+      "group": "Эффекты",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "motion.timeline": {
+      "label": "Линия выполнения",
+      "group": "Эффекты",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "motion.ripple": {
+      "label": "Импульс ошибки",
+      "group": "Эффекты",
+      "default": "#FF99C8",
+      "alpha": false
+    },
+    "motion.spark": {
+      "label": "Импульс успеха",
+      "group": "Эффекты",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "button.fill": {
+      "label": "Основная кнопка · фон",
+      "group": "Кнопки",
+      "default": "#79DFFF",
+      "alpha": false
+    },
+    "button.text": {
+      "label": "Основная кнопка · текст",
+      "group": "Кнопки",
+      "default": "#10212D",
+      "alpha": false
+    },
+    "scroll.thumb": {
+      "label": "Полоса прокрутки",
+      "group": "Прокрутка",
+      "default": "#393F59",
+      "alpha": false
+    },
+    "scroll.hover": {
+      "label": "Прокрутка · наведение",
+      "group": "Прокрутка",
+      "default": "#616B90",
+      "alpha": false
+    },
+    "glass.tint": {
+      "label": "Стекло · оттенок",
+      "group": "Материал",
+      "default": "#19293B",
+      "alpha": false
+    },
+    "glass.highlight": {
+      "label": "Стекло · блик",
+      "group": "Материал",
+      "default": "#D8F7FF",
+      "alpha": false
+    },
+    "shadow": {
+      "label": "Тень",
+      "group": "Материал",
+      "default": "#80000000",
+      "alpha": true
+    },
+    "detail.0d111b": {
+      "label": "Оттенок #0D111B · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#0D111B",
+      "alpha": false
+    },
+    "detail.0e121c": {
+      "label": "Оттенок #0E121C · design",
+      "group": "Дополнительные оттенки",
+      "default": "#0E121C",
+      "alpha": false
+    },
+    "detail.101622": {
+      "label": "Оттенок #101622 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#101622",
+      "alpha": false
+    },
+    "detail.101725": {
+      "label": "Оттенок #101725 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#101725",
+      "alpha": false
+    },
+    "detail.101824": {
+      "label": "Оттенок #101824 · findbar",
+      "group": "Дополнительные оттенки",
+      "default": "#101824",
+      "alpha": false
+    },
+    "detail.10212d": {
+      "label": "Оттенок #10212D · design",
+      "group": "Дополнительные оттенки",
+      "default": "#10212D",
+      "alpha": false
+    },
+    "detail.11131f": {
+      "label": "Оттенок #11131F · design",
+      "group": "Дополнительные оттенки",
+      "default": "#11131F",
+      "alpha": false
+    },
+    "detail.111420": {
+      "label": "Оттенок #111420 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#111420",
+      "alpha": false
+    },
+    "detail.111521": {
+      "label": "Оттенок #111521 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#111521",
+      "alpha": false
+    },
+    "detail.111621": {
+      "label": "Оттенок #111621 · preferences",
+      "group": "Дополнительные оттенки",
+      "default": "#111621",
+      "alpha": false
+    },
+    "detail.111725": {
+      "label": "Оттенок #111725 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#111725",
+      "alpha": false
+    },
+    "detail.111a29": {
+      "label": "Оттенок #111A29 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#111A29",
+      "alpha": false
+    },
+    "detail.121623": {
+      "label": "Оттенок #121623 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#121623",
+      "alpha": false
+    },
+    "detail.121925": {
+      "label": "Оттенок #121925 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#121925",
+      "alpha": false
+    },
+    "detail.121c2b": {
+      "label": "Оттенок #121C2B · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#121C2B",
+      "alpha": false
+    },
+    "detail.131b2b": {
+      "label": "Оттенок #131B2B · preferences",
+      "group": "Дополнительные оттенки",
+      "default": "#131B2B",
+      "alpha": false
+    },
+    "detail.141824": {
+      "label": "Оттенок #141824 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#141824",
+      "alpha": false
+    },
+    "detail.141b29": {
+      "label": "Оттенок #141B29 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#141B29",
+      "alpha": false
+    },
+    "detail.141c2a": {
+      "label": "Оттенок #141C2A · design",
+      "group": "Дополнительные оттенки",
+      "default": "#141C2A",
+      "alpha": false
+    },
+    "detail.142b36": {
+      "label": "Оттенок #142B36 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#142B36",
+      "alpha": false
+    },
+    "detail.151b29": {
+      "label": "Оттенок #151B29 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#151B29",
+      "alpha": false
+    },
+    "detail.151f2f": {
+      "label": "Оттенок #151F2F · review",
+      "group": "Дополнительные оттенки",
+      "default": "#151F2F",
+      "alpha": false
+    },
+    "detail.152831": {
+      "label": "Оттенок #152831 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#152831",
+      "alpha": false
+    },
+    "detail.152b3a": {
+      "label": "Оттенок #152B3A · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#152B3A",
+      "alpha": false
+    },
+    "detail.171a29": {
+      "label": "Оттенок #171A29 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#171A29",
+      "alpha": false
+    },
+    "detail.172235": {
+      "label": "Оттенок #172235 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#172235",
+      "alpha": false
+    },
+    "detail.191c2c": {
+      "label": "Оттенок #191C2C · design",
+      "group": "Дополнительные оттенки",
+      "default": "#191C2C",
+      "alpha": false
+    },
+    "detail.19293b": {
+      "label": "Оттенок #19293B · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#19293B",
+      "alpha": false
+    },
+    "detail.1a2132": {
+      "label": "Оттенок #1A2132 · findbar, review",
+      "group": "Дополнительные оттенки",
+      "default": "#1A2132",
+      "alpha": false
+    },
+    "detail.1a2538": {
+      "label": "Оттенок #1A2538 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#1A2538",
+      "alpha": false
+    },
+    "detail.1a2b3d": {
+      "label": "Оттенок #1A2B3D · editor",
+      "group": "Дополнительные оттенки",
+      "default": "#1A2B3D",
+      "alpha": false
+    },
+    "detail.1b2233": {
+      "label": "Оттенок #1B2233 · feedback",
+      "group": "Дополнительные оттенки",
+      "default": "#1B2233",
+      "alpha": false
+    },
+    "detail.1b2738": {
+      "label": "Оттенок #1B2738 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#1B2738",
+      "alpha": false
+    },
+    "detail.1b2739": {
+      "label": "Оттенок #1B2739 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#1B2739",
+      "alpha": false
+    },
+    "detail.1c1b2d": {
+      "label": "Оттенок #1C1B2D · design",
+      "group": "Дополнительные оттенки",
+      "default": "#1C1B2D",
+      "alpha": false
+    },
+    "detail.1c2334": {
+      "label": "Оттенок #1C2334 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#1C2334",
+      "alpha": false
+    },
+    "detail.1c2534": {
+      "label": "Оттенок #1C2534 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#1C2534",
+      "alpha": false
+    },
+    "detail.201c30": {
+      "label": "Оттенок #201C30 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#201C30",
+      "alpha": false
+    },
+    "detail.202438": {
+      "label": "Оттенок #202438 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#202438",
+      "alpha": false
+    },
+    "detail.202c40": {
+      "label": "Оттенок #202C40 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#202C40",
+      "alpha": false
+    },
+    "detail.232c40": {
+      "label": "Оттенок #232C40 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#232C40",
+      "alpha": false
+    },
+    "detail.24273b": {
+      "label": "Оттенок #24273B · design",
+      "group": "Дополнительные оттенки",
+      "default": "#24273B",
+      "alpha": false
+    },
+    "detail.243245": {
+      "label": "Оттенок #243245 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#243245",
+      "alpha": false
+    },
+    "detail.24394b": {
+      "label": "Оттенок #24394B · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#24394B",
+      "alpha": false
+    },
+    "detail.243c50": {
+      "label": "Оттенок #243C50 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#243C50",
+      "alpha": false
+    },
+    "detail.252039": {
+      "label": "Оттенок #252039 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#252039",
+      "alpha": false
+    },
+    "detail.252338": {
+      "label": "Оттенок #252338 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#252338",
+      "alpha": false
+    },
+    "detail.252439": {
+      "label": "Оттенок #252439 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#252439",
+      "alpha": false
+    },
+    "detail.25293c": {
+      "label": "Оттенок #25293C · design",
+      "group": "Дополнительные оттенки",
+      "default": "#25293C",
+      "alpha": false
+    },
+    "detail.253147": {
+      "label": "Оттенок #253147 · editor",
+      "group": "Дополнительные оттенки",
+      "default": "#253147",
+      "alpha": false
+    },
+    "detail.26384c": {
+      "label": "Оттенок #26384C · design",
+      "group": "Дополнительные оттенки",
+      "default": "#26384C",
+      "alpha": false
+    },
+    "detail.263a4e": {
+      "label": "Оттенок #263A4E · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#263A4E",
+      "alpha": false
+    },
+    "detail.27374c": {
+      "label": "Оттенок #27374C · review",
+      "group": "Дополнительные оттенки",
+      "default": "#27374C",
+      "alpha": false
+    },
+    "detail.283248": {
+      "label": "Оттенок #283248 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#283248",
+      "alpha": false
+    },
+    "detail.283346": {
+      "label": "Оттенок #283346 · update_dialog",
+      "group": "Дополнительные оттенки",
+      "default": "#283346",
+      "alpha": false
+    },
+    "detail.28364c": {
+      "label": "Оттенок #28364C · design",
+      "group": "Дополнительные оттенки",
+      "default": "#28364C",
+      "alpha": false
+    },
+    "detail.29263f": {
+      "label": "Оттенок #29263F · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#29263F",
+      "alpha": false
+    },
+    "detail.292c44": {
+      "label": "Оттенок #292C44 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#292C44",
+      "alpha": false
+    },
+    "detail.292d42": {
+      "label": "Оттенок #292D42 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#292D42",
+      "alpha": false
+    },
+    "detail.292d44": {
+      "label": "Оттенок #292D44 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#292D44",
+      "alpha": false
+    },
+    "detail.293249": {
+      "label": "Оттенок #293249 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#293249",
+      "alpha": false
+    },
+    "detail.293448": {
+      "label": "Оттенок #293448 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#293448",
+      "alpha": false
+    },
+    "detail.29354b": {
+      "label": "Оттенок #29354B · feedback",
+      "group": "Дополнительные оттенки",
+      "default": "#29354B",
+      "alpha": false
+    },
+    "detail.2a4855": {
+      "label": "Оттенок #2A4855 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#2A4855",
+      "alpha": false
+    },
+    "detail.2b2a42": {
+      "label": "Оттенок #2B2A42 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#2B2A42",
+      "alpha": false
+    },
+    "detail.2b2c46": {
+      "label": "Оттенок #2B2C46 · design, presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#2B2C46",
+      "alpha": false
+    },
+    "detail.2b3548": {
+      "label": "Оттенок #2B3548 · preferences",
+      "group": "Дополнительные оттенки",
+      "default": "#2B3548",
+      "alpha": false
+    },
+    "detail.2c1c31": {
+      "label": "Оттенок #2C1C31 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#2C1C31",
+      "alpha": false
+    },
+    "detail.2d2944": {
+      "label": "Оттенок #2D2944 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#2D2944",
+      "alpha": false
+    },
+    "detail.303d54": {
+      "label": "Оттенок #303D54 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#303D54",
+      "alpha": false
+    },
+    "detail.30475a": {
+      "label": "Оттенок #30475A · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#30475A",
+      "alpha": false
+    },
+    "detail.304b62": {
+      "label": "Оттенок #304B62 · console, editor",
+      "group": "Дополнительные оттенки",
+      "default": "#304B62",
+      "alpha": false
+    },
+    "detail.321f32": {
+      "label": "Оттенок #321F32 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#321F32",
+      "alpha": false
+    },
+    "detail.344058": {
+      "label": "Оттенок #344058 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#344058",
+      "alpha": false
+    },
+    "detail.34435b": {
+      "label": "Оттенок #34435B · preferences",
+      "group": "Дополнительные оттенки",
+      "default": "#34435B",
+      "alpha": false
+    },
+    "detail.34455f": {
+      "label": "Оттенок #34455F · surface_motion",
+      "group": "Дополнительные оттенки",
+      "default": "#34455F",
+      "alpha": false
+    },
+    "detail.34465c": {
+      "label": "Оттенок #34465C · design",
+      "group": "Дополнительные оттенки",
+      "default": "#34465C",
+      "alpha": false
+    },
+    "detail.354259": {
+      "label": "Оттенок #354259 · presentation",
+      "group": "Дополнительные оттенки",
+      "default": "#354259",
+      "alpha": false
+    },
+    "detail.35445f": {
+      "label": "Оттенок #35445F · findbar",
+      "group": "Дополнительные оттенки",
+      "default": "#35445F",
+      "alpha": false
+    },
+    "detail.35465a": {
+      "label": "Оттенок #35465A · design",
+      "group": "Дополнительные оттенки",
+      "default": "#35465A",
+      "alpha": false
+    },
+    "detail.363c55": {
+      "label": "Оттенок #363C55 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#363C55",
+      "alpha": false
+    },
+    "detail.36435d": {
+      "label": "Оттенок #36435D · findbar",
+      "group": "Дополнительные оттенки",
+      "default": "#36435D",
+      "alpha": false
+    },
+    "detail.372b43": {
+      "label": "Оттенок #372B43 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#372B43",
+      "alpha": false
+    },
+    "detail.393f59": {
+      "label": "Оттенок #393F59 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#393F59",
+      "alpha": false
+    },
+    "detail.3a4764": {
+      "label": "Оттенок #3A4764 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#3A4764",
+      "alpha": false
+    },
+    "detail.3b4961": {
+      "label": "Оттенок #3B4961 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#3B4961",
+      "alpha": false
+    },
+    "detail.3e4d69": {
+      "label": "Оттенок #3E4D69 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#3E4D69",
+      "alpha": false
+    },
+    "detail.413540": {
+      "label": "Оттенок #413540 · editor",
+      "group": "Дополнительные оттенки",
+      "default": "#413540",
+      "alpha": false
+    },
+    "detail.41435f": {
+      "label": "Оттенок #41435F · design",
+      "group": "Дополнительные оттенки",
+      "default": "#41435F",
+      "alpha": false
+    },
+    "detail.41465e": {
+      "label": "Оттенок #41465E · design",
+      "group": "Дополнительные оттенки",
+      "default": "#41465E",
+      "alpha": false
+    },
+    "detail.416475": {
+      "label": "Оттенок #416475 · editor",
+      "group": "Дополнительные оттенки",
+      "default": "#416475",
+      "alpha": false
+    },
+    "detail.43536d": {
+      "label": "Оттенок #43536D · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#43536D",
+      "alpha": false
+    },
+    "detail.46516d": {
+      "label": "Оттенок #46516D · feedback",
+      "group": "Дополнительные оттенки",
+      "default": "#46516D",
+      "alpha": false
+    },
+    "detail.484c68": {
+      "label": "Оттенок #484C68 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#484C68",
+      "alpha": false
+    },
+    "detail.49405f": {
+      "label": "Оттенок #49405F · design",
+      "group": "Дополнительные оттенки",
+      "default": "#49405F",
+      "alpha": false
+    },
+    "detail.4a5470": {
+      "label": "Оттенок #4A5470 · review",
+      "group": "Дополнительные оттенки",
+      "default": "#4A5470",
+      "alpha": false
+    },
+    "detail.4b566f": {
+      "label": "Оттенок #4B566F · review",
+      "group": "Дополнительные оттенки",
+      "default": "#4B566F",
+      "alpha": false
+    },
+    "detail.4c728c": {
+      "label": "Оттенок #4C728C · review",
+      "group": "Дополнительные оттенки",
+      "default": "#4C728C",
+      "alpha": false
+    },
+    "detail.4d5577": {
+      "label": "Оттенок #4D5577 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#4D5577",
+      "alpha": false
+    },
+    "detail.4d6a83": {
+      "label": "Оттенок #4D6A83 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#4D6A83",
+      "alpha": false
+    },
+    "detail.52657d": {
+      "label": "Оттенок #52657D · editor",
+      "group": "Дополнительные оттенки",
+      "default": "#52657D",
+      "alpha": false
+    },
+    "detail.53637b": {
+      "label": "Оттенок #53637B · feedback",
+      "group": "Дополнительные оттенки",
+      "default": "#53637B",
+      "alpha": false
+    },
+    "detail.536b82": {
+      "label": "Оттенок #536B82 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#536B82",
+      "alpha": false
+    },
+    "detail.566780": {
+      "label": "Оттенок #566780 · surface_motion",
+      "group": "Дополнительные оттенки",
+      "default": "#566780",
+      "alpha": false
+    },
+    "detail.616b90": {
+      "label": "Оттенок #616B90 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#616B90",
+      "alpha": false
+    },
+    "detail.617a94": {
+      "label": "Оттенок #617A94 · editor",
+      "group": "Дополнительные оттенки",
+      "default": "#617A94",
+      "alpha": false
+    },
+    "detail.62718d": {
+      "label": "Оттенок #62718D · design",
+      "group": "Дополнительные оттенки",
+      "default": "#62718D",
+      "alpha": false
+    },
+    "detail.66718d": {
+      "label": "Оттенок #66718D · design",
+      "group": "Дополнительные оттенки",
+      "default": "#66718D",
+      "alpha": false
+    },
+    "detail.8097b5": {
+      "label": "Оттенок #8097B5 · design, materials",
+      "group": "Дополнительные оттенки",
+      "default": "#8097B5",
+      "alpha": false
+    },
+    "detail.8295bd": {
+      "label": "Оттенок #8295BD · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#8295BD",
+      "alpha": false
+    },
+    "detail.8f9ab8": {
+      "label": "Оттенок #8F9AB8 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#8F9AB8",
+      "alpha": false
+    },
+    "detail.95ddf2": {
+      "label": "Оттенок #95DDF2 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#95DDF2",
+      "alpha": false
+    },
+    "detail.a0d8ff": {
+      "label": "Оттенок #A0D8FF · design",
+      "group": "Дополнительные оттенки",
+      "default": "#A0D8FF",
+      "alpha": false
+    },
+    "detail.b7bdd3": {
+      "label": "Оттенок #B7BDD3 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#B7BDD3",
+      "alpha": false
+    },
+    "detail.b8efff": {
+      "label": "Оттенок #B8EFFF · design",
+      "group": "Дополнительные оттенки",
+      "default": "#B8EFFF",
+      "alpha": false
+    },
+    "detail.bfcbe0": {
+      "label": "Оттенок #BFCBE0 · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#BFCBE0",
+      "alpha": false
+    },
+    "detail.c0c7dd": {
+      "label": "Оттенок #C0C7DD · console",
+      "group": "Дополнительные оттенки",
+      "default": "#C0C7DD",
+      "alpha": false
+    },
+    "detail.d4dbef": {
+      "label": "Оттенок #D4DBEF · panes",
+      "group": "Дополнительные оттенки",
+      "default": "#D4DBEF",
+      "alpha": false
+    },
+    "detail.d5f5ff": {
+      "label": "Оттенок #D5F5FF · design",
+      "group": "Дополнительные оттенки",
+      "default": "#D5F5FF",
+      "alpha": false
+    },
+    "detail.d7dcef": {
+      "label": "Оттенок #D7DCEF · about_dialog, design",
+      "group": "Дополнительные оттенки",
+      "default": "#D7DCEF",
+      "alpha": false
+    },
+    "detail.d8f7ff": {
+      "label": "Оттенок #D8F7FF · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#D8F7FF",
+      "alpha": false
+    },
+    "detail.dce3f8": {
+      "label": "Оттенок #DCE3F8 · design",
+      "group": "Дополнительные оттенки",
+      "default": "#DCE3F8",
+      "alpha": false
+    },
+    "detail.ffd6e9": {
+      "label": "Оттенок #FFD6E9 · materials",
+      "group": "Дополнительные оттенки",
+      "default": "#FFD6E9",
+      "alpha": false
+    },
+    "detail.182436": {
+      "label": "Оттенок #182436",
+      "group": "Дополнительные оттенки",
+      "default": "#182436",
+      "alpha": false
+    },
+    "detail.201c2d": {
+      "label": "Оттенок #201C2D",
+      "group": "Дополнительные оттенки",
+      "default": "#201C2D",
+      "alpha": false
+    },
+    "detail.39536a": {
+      "label": "Оттенок #39536A",
+      "group": "Дополнительные оттенки",
+      "default": "#39536A",
+      "alpha": false
+    },
+    "detail.392c4d": {
+      "label": "Оттенок #392C4D",
+      "group": "Дополнительные оттенки",
+      "default": "#392C4D",
+      "alpha": false
+    },
+    "detail.8cb5d8": {
+      "label": "Оттенок #8CB5D8",
+      "group": "Дополнительные оттенки",
+      "default": "#8CB5D8",
+      "alpha": false
+    },
+    "detail.09141e": {
+      "label": "Оттенок #09141E",
+      "group": "Дополнительные оттенки",
+      "default": "#09141E",
+      "alpha": false
+    },
+    "detail.0e1725": {
+      "label": "Оттенок #0E1725",
+      "group": "Дополнительные оттенки",
+      "default": "#0E1725",
+      "alpha": false
+    },
+    "detail.4f82b2": {
+      "label": "Оттенок #4F82B2",
+      "group": "Дополнительные оттенки",
+      "default": "#4F82B2",
+      "alpha": false
+    },
+    "detail.000000": {
+      "label": "Оттенок #000000",
+      "group": "Дополнительные оттенки",
+      "default": "#000000",
+      "alpha": false
+    },
+    "detail.111826": {
+      "label": "Оттенок #111826",
+      "group": "Дополнительные оттенки",
+      "default": "#111826",
+      "alpha": false
+    },
+    "detail.0c121d": {
+      "label": "Оттенок #0C121D",
+      "group": "Дополнительные оттенки",
+      "default": "#0C121D",
+      "alpha": false
+    },
+    "detail.0a101b": {
+      "label": "Оттенок #0A101B",
+      "group": "Дополнительные оттенки",
+      "default": "#0A101B",
+      "alpha": false
+    },
+    "detail.b4aae1": {
+      "label": "Оттенок #B4AAE1",
+      "group": "Дополнительные оттенки",
+      "default": "#B4AAE1",
+      "alpha": false
+    },
+    "detail.0a111d": {
+      "label": "Оттенок #0A111D",
+      "group": "Дополнительные оттенки",
+      "default": "#0A111D",
+      "alpha": false
+    },
+    "detail.080c16": {
+      "label": "Оттенок #080C16",
+      "group": "Дополнительные оттенки",
+      "default": "#080C16",
+      "alpha": false
+    },
+    "detail.08101b": {
+      "label": "Оттенок #08101B",
+      "group": "Дополнительные оттенки",
+      "default": "#08101B",
+      "alpha": false
+    },
+    "detail.141c2c": {
+      "label": "Оттенок #141C2C",
+      "group": "Дополнительные оттенки",
+      "default": "#141C2C",
+      "alpha": false
+    },
+    "detail.3f425e": {
+      "label": "Оттенок #3F425E",
+      "group": "Дополнительные оттенки",
+      "default": "#3F425E",
+      "alpha": false
+    },
+    "detail.152132": {
+      "label": "Оттенок #152132",
+      "group": "Дополнительные оттенки",
+      "default": "#152132",
+      "alpha": false
+    },
+    "detail.90aed1": {
+      "label": "Оттенок #90AED1",
+      "group": "Дополнительные оттенки",
+      "default": "#90AED1",
+      "alpha": false
+    },
+    "detail.050811": {
+      "label": "Оттенок #050811",
+      "group": "Дополнительные оттенки",
+      "default": "#050811",
+      "alpha": false
+    },
+    "detail.162031": {
+      "label": "Оттенок #162031",
+      "group": "Дополнительные оттенки",
+      "default": "#162031",
+      "alpha": false
+    },
+    "detail.0a101c": {
+      "label": "Оттенок #0A101C",
+      "group": "Дополнительные оттенки",
+      "default": "#0A101C",
+      "alpha": false
+    }
+  },
+  "raw": {
+    "#090B12": "base.bg",
+    "#131521": "base.panel",
+    "#1B1E2F": "base.raised",
+    "#252A40": "base.hover",
+    "#30354B": "base.line",
+    "#ACB2CD": "base.muted",
+    "#707A98": "base.faint",
+    "#F3F5FF": "base.white",
+    "#79DFFF": "base.cyan",
+    "#FF99C8": "base.pink",
+    "#C8B6FF": "base.violet",
+    "#A8DFC0": "base.green",
+    "#F4D18F": "base.amber",
+    "#0D111B": "detail.0d111b",
+    "#0E121C": "detail.0e121c",
+    "#101622": "detail.101622",
+    "#101725": "detail.101725",
+    "#101824": "detail.101824",
+    "#10212D": "detail.10212d",
+    "#11131F": "detail.11131f",
+    "#111420": "detail.111420",
+    "#111521": "detail.111521",
+    "#111621": "detail.111621",
+    "#111725": "detail.111725",
+    "#111A29": "detail.111a29",
+    "#121623": "detail.121623",
+    "#121925": "detail.121925",
+    "#121C2B": "detail.121c2b",
+    "#131B2B": "detail.131b2b",
+    "#141824": "detail.141824",
+    "#141B29": "detail.141b29",
+    "#141C2A": "detail.141c2a",
+    "#142B36": "detail.142b36",
+    "#151B29": "detail.151b29",
+    "#151F2F": "detail.151f2f",
+    "#152831": "detail.152831",
+    "#152B3A": "detail.152b3a",
+    "#171A29": "detail.171a29",
+    "#172235": "detail.172235",
+    "#191C2C": "detail.191c2c",
+    "#19293B": "detail.19293b",
+    "#1A2132": "detail.1a2132",
+    "#1A2538": "detail.1a2538",
+    "#1A2B3D": "detail.1a2b3d",
+    "#1B2233": "detail.1b2233",
+    "#1B2738": "detail.1b2738",
+    "#1B2739": "detail.1b2739",
+    "#1C1B2D": "detail.1c1b2d",
+    "#1C2334": "detail.1c2334",
+    "#1C2534": "detail.1c2534",
+    "#201C30": "detail.201c30",
+    "#202438": "detail.202438",
+    "#202C40": "detail.202c40",
+    "#232C40": "detail.232c40",
+    "#24273B": "detail.24273b",
+    "#243245": "detail.243245",
+    "#24394B": "detail.24394b",
+    "#243C50": "detail.243c50",
+    "#252039": "detail.252039",
+    "#252338": "detail.252338",
+    "#252439": "detail.252439",
+    "#25293C": "detail.25293c",
+    "#253147": "detail.253147",
+    "#26384C": "detail.26384c",
+    "#263A4E": "detail.263a4e",
+    "#27374C": "detail.27374c",
+    "#283248": "detail.283248",
+    "#283346": "detail.283346",
+    "#28364C": "detail.28364c",
+    "#29263F": "detail.29263f",
+    "#292C44": "detail.292c44",
+    "#292D42": "detail.292d42",
+    "#292D44": "detail.292d44",
+    "#293249": "detail.293249",
+    "#293448": "detail.293448",
+    "#29354B": "detail.29354b",
+    "#2A4855": "detail.2a4855",
+    "#2B2A42": "detail.2b2a42",
+    "#2B2C46": "detail.2b2c46",
+    "#2B3548": "detail.2b3548",
+    "#2C1C31": "detail.2c1c31",
+    "#2D2944": "detail.2d2944",
+    "#303D54": "detail.303d54",
+    "#30475A": "detail.30475a",
+    "#304B62": "detail.304b62",
+    "#321F32": "detail.321f32",
+    "#344058": "detail.344058",
+    "#34435B": "detail.34435b",
+    "#34455F": "detail.34455f",
+    "#34465C": "detail.34465c",
+    "#354259": "detail.354259",
+    "#35445F": "detail.35445f",
+    "#35465A": "detail.35465a",
+    "#363C55": "detail.363c55",
+    "#36435D": "detail.36435d",
+    "#372B43": "detail.372b43",
+    "#393F59": "detail.393f59",
+    "#3A4764": "detail.3a4764",
+    "#3B4961": "detail.3b4961",
+    "#3E4D69": "detail.3e4d69",
+    "#413540": "detail.413540",
+    "#41435F": "detail.41435f",
+    "#41465E": "detail.41465e",
+    "#416475": "detail.416475",
+    "#43536D": "detail.43536d",
+    "#46516D": "detail.46516d",
+    "#484C68": "detail.484c68",
+    "#49405F": "detail.49405f",
+    "#4A5470": "detail.4a5470",
+    "#4B566F": "detail.4b566f",
+    "#4C728C": "detail.4c728c",
+    "#4D5577": "detail.4d5577",
+    "#4D6A83": "detail.4d6a83",
+    "#52657D": "detail.52657d",
+    "#53637B": "detail.53637b",
+    "#536B82": "detail.536b82",
+    "#566780": "detail.566780",
+    "#616B90": "detail.616b90",
+    "#617A94": "detail.617a94",
+    "#62718D": "detail.62718d",
+    "#66718D": "detail.66718d",
+    "#8097B5": "detail.8097b5",
+    "#8295BD": "detail.8295bd",
+    "#8F9AB8": "detail.8f9ab8",
+    "#95DDF2": "detail.95ddf2",
+    "#A0D8FF": "detail.a0d8ff",
+    "#B7BDD3": "detail.b7bdd3",
+    "#B8EFFF": "detail.b8efff",
+    "#BFCBE0": "detail.bfcbe0",
+    "#C0C7DD": "detail.c0c7dd",
+    "#D4DBEF": "detail.d4dbef",
+    "#D5F5FF": "detail.d5f5ff",
+    "#D7DCEF": "detail.d7dcef",
+    "#D8F7FF": "detail.d8f7ff",
+    "#DCE3F8": "detail.dce3f8",
+    "#FFD6E9": "detail.ffd6e9",
+    "#182436": "detail.182436",
+    "#201C2D": "detail.201c2d",
+    "#39536A": "detail.39536a",
+    "#392C4D": "detail.392c4d",
+    "#8CB5D8": "detail.8cb5d8",
+    "#09141E": "detail.09141e",
+    "#0E1725": "detail.0e1725",
+    "#4F82B2": "detail.4f82b2",
+    "#000000": "detail.000000",
+    "#111826": "detail.111826",
+    "#0C121D": "detail.0c121d",
+    "#0A101B": "detail.0a101b",
+    "#B4AAE1": "detail.b4aae1",
+    "#0A111D": "detail.0a111d",
+    "#080C16": "detail.080c16",
+    "#08101B": "detail.08101b",
+    "#141C2C": "detail.141c2c",
+    "#3F425E": "detail.3f425e",
+    "#152132": "detail.152132",
+    "#90AED1": "detail.90aed1",
+    "#050811": "detail.050811",
+    "#162031": "detail.162031",
+    "#0A101C": "detail.0a101c"
+  }
+}

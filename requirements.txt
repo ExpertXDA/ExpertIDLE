@@ -1,0 +1,6 @@
+# Qt comes from the official Qt for Python wheels; Addons are not needed.
+PySide6-Essentials==6.10.1
+shiboken6==6.10.1
+jedi==0.20.0
+debugpy==1.8.20
+pywinpty>=2.0.15,<4; platform_system == "Windows"

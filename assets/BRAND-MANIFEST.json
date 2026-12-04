@@ -1,0 +1,30 @@
+{
+  "source": "approved-icon.png",
+  "source_sha256": "13f06f511071dda61ef929009dd74f88034437b0b09c40ea47c69e1d425a92d8",
+  "method": "Exact supplied artwork, only LANCZOS downsampling; original file unchanged",
+  "sizes": [
+    16,
+    20,
+    24,
+    32,
+    40,
+    48,
+    64,
+    128,
+    256
+  ],
+  "files": {
+    "approved-icon.png": "13f06f511071dda61ef929009dd74f88034437b0b09c40ea47c69e1d425a92d8",
+    "ExpertIDLE.ico": "4e62db50ff0e67e3563329db188bf0627cd6ffa2eb2900e6a36a295976782f40",
+    "ExpertIDLE-16.png": "ec3e754dece8cb1218bb98684f733de98781f03cc5b2c8682c938dda8ef93837",
+    "ExpertIDLE-20.png": "acdaedf7b9feb2f7aeb280ccd38040af2d289981ee876741dd8fd0488f086947",
+    "ExpertIDLE-24.png": "9dd43e760be9a8cf911b02274bcae419cbfdea2b5a83af8dd0fa15d81a7ef58c",
+    "ExpertIDLE-32.png": "5ec553825bc0c3d53f8f58d24841ecdbbfb917f31a78c3aab5c19cb6df91115b",
+    "ExpertIDLE-40.png": "ebf7cacde2282ab3e38a8e2bdf187222608bbb59300586d119cde253864aeaaf",
+    "ExpertIDLE-48.png": "81241cf6a0a13e94c07acf8255f756d606c6a7e0d42e13ca75d7e8ba7169d779",
+    "ExpertIDLE-64.png": "ad63753af9933d1652636a6c74248c5a0a3773ac2b8f65043885ca243dc48b7d",
+    "ExpertIDLE-128.png": "6c6fb5179ba0aaba7f1dabdd55cfbfb61af28440a5c47ab2bc7ec58ec30898e1",
+    "ExpertIDLE-256.png": "bee23387b8d74a333e6589ed538ff720f63fa7ace685789d58bd79a526bb409d",
+    "ExpertIDLE-512.png": "0f884982a1548afe7866e15f3a613eb9934c8e63b6988fd93f692c39299e2f03"
+  }
+}
