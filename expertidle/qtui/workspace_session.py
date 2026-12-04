@@ -1,6 +1,7 @@
 """Restore editor tabs and persist the workspace at clean shutdown."""
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 import time
 
@@ -42,7 +43,10 @@ class WorkspaceSession:
                 active_index = snapshot.get('active', 0)
                 for index, data in enumerate(documents):
                     try:
-                        editor = window.add_document(Document.restore(data, reopen=clean_exit))
+                        path_approved = not data.get('path') or self.confirm_path_access(data['path'])
+                        editor = window.add_document(Document.restore(
+                            data, reopen=clean_exit, path_approved=path_approved,
+                        ))
                     except (OSError, ValueError, TypeError, KeyError) as exc:
                         window.error('Восстановление: ' + str(exc))
                         continue
@@ -60,7 +64,7 @@ class WorkspaceSession:
 
         active_editor = None
         for path in window.data['files']:
-            if Path(path).is_file():
+            if path and self.confirm_path_access(path) and Path(path).is_file():
                 editor = window.open_path(path)
                 if path == window.data['active']:
                     active_editor = editor
@@ -79,6 +83,22 @@ class WorkspaceSession:
             'Исходные файлы не будут перезаписаны.',
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.Yes,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def confirm_path_access(self, path):
+        display_path = escape(ascii(path))
+        answer = QMessageBox.question(
+            self.window,
+            'Доступ к файлу восстановления',
+            '<p>Сохранённая сессия ссылается на файл:</p>'
+            f'<pre>{display_path}</pre>'
+            '<p>Разрешить чтение этого пути и сохранить связь вкладки с файлом? '
+            'Для чистой вкладки текущее содержимое файла будет прочитано и может попасть '
+            'в следующие снимки профиля. Разрешайте доступ только доверенному профилю.</p>'
+            '<p>При отказе сохранённый текст откроется отдельным черновиком.</p>',
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
         return answer == QMessageBox.StandardButton.Yes
 

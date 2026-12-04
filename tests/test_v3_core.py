@@ -14,7 +14,7 @@ from expertidle.recovery import RecoveryStore,SnapshotService,InstanceLock
 from expertidle.inspection import Inspector,preview
 from expertidle.analysis_worker import analyze,diagnose
 from expertidle.analysis_service import AnalysisService
-from expertidle.storage import Settings,FileChangedError
+from expertidle.storage import Settings,FileChangedError,TextFile
 from expertidle.syntax import spans,qt_offset,python_offset
 from expertidle.terminal_screen import Screen
 from expertidle.processes import ProcessSession
@@ -33,6 +33,15 @@ class DocumentsTests(unittest.TestCase):
         r=Document.restore(snap);self.assertIsNone(r.file.path);self.assertEqual(r.recovery_origin,str(p));self.assertEqual(p.read_text(),'external=3');self.assertEqual(r.text,'x=2')
     def test_recovery_deleted_file_detaches(self):
         p=self.root/'a.py';p.write_text('x=1');d=Document.load(p);p.unlink();self.assertIsNone(Document.restore(d.snapshot()).file.path)
+    def test_unapproved_recovery_path_never_reopens_disk(self):
+        data={'path':'~/secret.txt','text':'snapshot text','saved_text':'snapshot text','dirty':False}
+        with patch.object(TextFile,'load',side_effect=AssertionError('unapproved disk read')):
+            restored=Document.restore(data,reopen=True)
+        self.assertIsNone(restored.file.path);self.assertEqual(restored.text,'snapshot text');self.assertEqual(restored.recovery_origin,'~/secret.txt')
+    def test_approved_clean_recovery_refreshes_from_disk(self):
+        p=self.root/'a.py';p.write_text('old=1');data=Document.load(p).snapshot();p.write_text('new=2')
+        restored=Document.restore(data,reopen=True,path_approved=True)
+        self.assertEqual(restored.text,'new=2');self.assertEqual(restored.file.path,p);self.assertFalse(restored.dirty)
     def test_save_conflict_never_silent(self):
         p=self.root/'a.py';p.write_text('x=1');d=Document.load(p);p.write_text('x=3')
         with self.assertRaises(FileChangedError):d.save()

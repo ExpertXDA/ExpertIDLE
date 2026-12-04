@@ -44,13 +44,14 @@ class Document:
                 'pinned': self.pinned, 'dirty': self.dirty, 'recovery_origin': self.recovery_origin}
 
     @classmethod
-    def restore(cls, data, *, reopen=False):
-        path = Path(data['path']).expanduser() if data.get('path') else None
+    def restore(cls, data, *, reopen=False, path_approved=False):
+        supplied_path = data.get('path')
+        path = Path(supplied_path).expanduser() if supplied_path and path_approved else None
         text = data['text']
         saved_text = data.get('saved_text', '')
         f = TextFile(path, data.get('encoding', 'utf-8'), data.get('newline', '\n'), data.get('fingerprint'))
-        conflict = False
-        if path is not None:
+        conflict = bool(supplied_path) and not path_approved
+        if path is not None and path_approved:
             try:
                 if reopen and not data.get('dirty') and text == saved_text:
                     # Clean tabs use the latest file contents, even after an external edit.
@@ -61,8 +62,8 @@ class Document:
             except (OSError, ValueError, SyntaxError):
                 conflict = True
         # A conflicting draft or an unreadable file survives as a separate buffer.
-        origin = str(path) if conflict else data.get('recovery_origin')
-        title = data.get('title') or (path.name if path else 'Без имени')
+        origin = (str(path) if path is not None else supplied_path) if conflict else data.get('recovery_origin')
+        title = data.get('title') or (Path(supplied_path).name if supplied_path else 'Без имени')
         if conflict:
             f = TextFile(encoding=data.get('encoding', 'utf-8'), newline=data.get('newline', '\n'))
             title += ' · восстановлено'

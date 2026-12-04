@@ -80,11 +80,25 @@ class WelcomeGuiTests(unittest.TestCase):
         self.assertFalse(window.welcome.timer.isActive())
         self.assertEqual(window.welcome.manager.stats()['threads'], 0)
 
-    def test_saved_session_opens_code_without_welcome(self):
+    def test_saved_session_opens_code_with_path_approval(self):
+        from PySide6.QtWidgets import QMessageBox
         code = self.root / 'пример.py';code.write_text('answer = 42\n', encoding='utf-8')
         settings = Settings(self.root / 'profile');settings.data['files'] = [str(code)]
-        window = self.window(settings)
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes) as prompt:
+            window = self.window(settings)
+        self.assertEqual(prompt.call_count, 1)
         self.assertIsNone(window.welcome);self.assertEqual(window.editor().toPlainText(), 'answer = 42\n')
+
+    def test_saved_session_declines_path_without_disk_read(self):
+        from expertidle.storage import TextFile
+        from PySide6.QtWidgets import QMessageBox
+        code = self.root / 'secret.py';code.write_text('victim_secret = 42\n', encoding='utf-8')
+        settings = Settings(self.root / 'profile');settings.data['files'] = [str(code)]
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No) as prompt, \
+             patch.object(TextFile, 'load', side_effect=AssertionError('unapproved disk read')):
+            window = self.window(settings)
+        self.assertEqual(prompt.call_count, 1);self.assertEqual(window.editors(), [])
+        self.assertIsNotNone(window.welcome);self.assertEqual(code.read_text(encoding='utf-8'), 'victim_secret = 42\n')
 
     def test_dirty_recovery_precedes_welcome_and_preserves_disk(self):
         from expertidle.documents import Document
@@ -101,7 +115,27 @@ class WelcomeGuiTests(unittest.TestCase):
         self.assertTrue(window.editor().model.dirty)
         self.assertEqual(code.read_text(encoding='utf-8'), 'original = 1\n')
 
-    def test_normal_exit_reopens_tabs_drafts_and_active_cursor_without_prompt(self):
+    def test_clean_recovery_declines_path_without_copying_local_text(self):
+        from expertidle.recovery import RecoveryStore
+        from expertidle.storage import TextFile
+        from PySide6.QtWidgets import QMessageBox
+
+        secret = self.root / 'secret.txt';secret.write_text('victim secret', encoding='utf-8')
+        settings = Settings(self.root / 'profile')
+        document = {'id':'crafted','path':str(secret),'text':'supplied text','saved_text':'supplied text',
+                    'title':'supplied.txt','encoding':'utf-8','newline':'\n','fingerprint':None,
+                    'cursor':0,'pinned':False,'dirty':False,'recovery_origin':None}
+        RecoveryStore(settings.directory).save([document], 0, clean_exit=True)
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No) as prompt, \
+             patch.object(TextFile, 'load', side_effect=AssertionError('unapproved disk read')):
+            window = self.window(settings)
+        window.snapshot();window.snapshots.flush()
+        persisted = window.recovery.load()['documents'][0]
+        self.assertEqual(prompt.call_count, 1);self.assertIsNone(window.editor().model.file.path)
+        self.assertEqual(window.editor().toPlainText(), 'supplied text')
+        self.assertNotIn('victim secret', json.dumps(persisted));self.assertEqual(secret.read_text(encoding='utf-8'), 'victim secret')
+
+    def test_normal_exit_reopens_tabs_drafts_and_active_cursor_with_path_approval(self):
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QMessageBox
         from PySide6.QtTest import QTest
@@ -140,7 +174,7 @@ class WelcomeGuiTests(unittest.TestCase):
         self.assertTrue(window.recovery.load()['clean_exit'])
         clean.write_text('value = 2\n', encoding='utf-8')
         draft_path.write_text('external = 4\n', encoding='utf-8')
-        with patch.object(QMessageBox, 'question', side_effect=AssertionError('unexpected recovery prompt')):
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes) as prompt:
             restored = self.window(Settings(profile))
         QTest.qWait(20)
         first, scratch, second = restored.editors()
@@ -155,6 +189,7 @@ class WelcomeGuiTests(unittest.TestCase):
         self.assertEqual(second.model.recovery_origin, str(draft_path))
         self.assertEqual(second.toPlainText(), 'value = 99\n')
         self.assertEqual(draft_path.read_text(encoding='utf-8'), 'external = 4\n')
+        self.assertEqual(prompt.call_count, 2)
         self.assertEqual(restored.project, project)
         self.assertTrue(restored.docks['project'].isHidden())
         self.assertIsNone(restored.kernel.process)
