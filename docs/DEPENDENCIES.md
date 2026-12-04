@@ -14,8 +14,27 @@ wheels с SHA-256 из `requirements-windows-managed.txt`.
 | pywinpty | ConPTY на Windows | [pywinpty](https://pypi.org/project/pywinpty/3.1.2/) |
 | Pillow | Разработка: экспорт иконок и запись проверочных кадров | [Pillow](https://pypi.org/project/Pillow/) |
 
-Публичный репозиторий и архив исходников поставляют код ExpertIDLE.
-Установленные компоненты сохраняют уведомления из своих дистрибутивов.
-При распространении Offline EXE проверь условия конкретных включённых
-версий Qt/PySide6, в том числе доступ к соответствующим исходникам и
-возможность замены библиотек. [Условия использования LGPL у Qt](https://www.qt.io/development/open-source-lgpl-obligations).
+## Qt в Windows-установке
+
+Qt, PySide6 Essentials и Shiboken 6.10.1 поставляются в неизменённых
+wheels Qt Company и разработчиков Qt for Python. ExpertIDLE динамически загружает
+графические библиотеки Qt. К компонентам в wheels применяются соответствующие
+лицензии [LGPL-3.0](../licenses/LGPL-3.0-only.txt) и
+[GPL-3.0](../licenses/GPL-3.0-only.txt). Включённые сторонние компоненты
+сохраняют собственные [авторские уведомления и условия](https://doc.qt.io/qt-6.10/licenses-used-in-qt.html).
+
+Соответствующие исходники и инструкции по сборке доступны без оплаты:
+
+- [Qt 6.10.1](https://download.qt.io/official_releases/qt/6.10/6.10.1/single/qt-everywhere-src-6.10.1.tar.xz).
+- [PySide6 и Shiboken 6.10.1](https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.10.1-src/pyside-setup-everywhere-src-6.10.1.tar.xz).
+- [Инструкции Qt for Python](https://doc.qt.io/qtforpython-6.10/building_from_source/index.html).
+- [Исходники CPython 3.13.17](https://www.python.org/ftp/python/3.13.17/Python-3.13.17.tar.xz).
+
+Для использования совместимой пересобранной версии библиотек закрой ExpertIDLE.
+В `current.json` в папке установки указан активный каталог `runtime`.
+Установи совместимые с CPython 3.13 x64 wheels PySide6 Essentials и Shiboken
+через `Scripts\python.exe -m pip install --force-reinstall --no-deps` этого
+окружения, передав пути к двум wheel-файлам. При следующем запуске ExpertIDLE
+загрузит установленные в окружении библиотеки. Условия ExpertIDLE допускают
+замену библиотек и обратную разработку для отладки таких изменений в объёме
+прав, предоставленных LGPL.

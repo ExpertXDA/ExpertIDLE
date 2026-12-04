@@ -16,7 +16,7 @@ class AboutDialog(QDialog):
         names.addWidget(QLabel('Версия '+__version__));names.addWidget(QLabel('Автор: '+__author__));row.addLayout(names,1);root.addLayout(row)
         tagline=QLabel('Лёгкая, красивая и удобная Python IDE');theme_styles(tagline,lambda:'font-size:17px;');tagline.setWordWrap(True);root.addWidget(tagline)
         detail=QLabel('Редактор и интерактивная консоль для повседневной работы с Python.\n\nТемы, цвета и анимации можно настроить под себя. Проекты и настройки хранятся локально; аккаунт не нужен.');detail.setWordWrap(True);root.addWidget(detail)
-        version=QLabel(f'Python среды редактора: {platform.python_version()} · Qt: {qVersion()}\nПредварительная версия. Проверки Windows перечислены в отчёте выпуска.');version.setWordWrap(True);theme_styles(version,lambda:f"color:{T('base.muted')};font-size:11px;");root.addWidget(version);root.addStretch()
+        version=QLabel(f'Python среды редактора: {platform.python_version()} · Qt: {qVersion()}\nQt и PySide6 распространяются на условиях LGPL-3.0 и GPL-3.0. Уведомления о компонентах находятся в docs/DEPENDENCIES.md.');version.setWordWrap(True);theme_styles(version,lambda:f"color:{T('base.muted')};font-size:11px;");root.addWidget(version);root.addStretch()
         actions=QHBoxLayout();root.addLayout(actions)
         help_button=QPushButton('Справка');help_button.clicked.connect(self.open_help);actions.addWidget(help_button)
         copy=QPushButton('Копировать сведения');copy.clicked.connect(lambda:QApplication.clipboard().setText(f'ExpertIDLE {__version__}\nАвтор: {__author__}\nPython {platform.python_version()}\nQt {qVersion()}'));actions.addWidget(copy);actions.addStretch()

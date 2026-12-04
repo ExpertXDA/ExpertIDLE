@@ -16,6 +16,7 @@ from expertidle.storage import atomic_write
 
 PROJECT_FILES = (
     'LICENSE.txt', 'NOTICE', 'README.md', 'CHANGELOG.md',
+    'licenses/GPL-3.0-only.txt', 'licenses/LGPL-3.0-only.txt',
     'requirements.txt', 'requirements-py315.txt', 'requirements-windows-managed.txt',
     'run.py', 'docs/INSTALLATION.md', 'docs/DEPENDENCIES.md',
 )
@@ -108,7 +109,7 @@ def main():
     info = {
         'schema': 1, 'product': 'ExpertIDLE', 'version': __version__,
         'requires_python': '>=3.11,<3.16', 'platform': 'windows-x64',
-        'channel': 'preview', 'files': installed,
+        'channel': 'preview' if '-' in __version__ else 'stable', 'files': installed,
     }
     stem = f'ExpertIDLE-{__version__}'
     update = args.out / f'{stem}.eidupdate'
