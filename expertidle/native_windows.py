@@ -96,10 +96,21 @@ class WinAPI:
         from ctypes.wintypes import POINT
         self.user.ScreenToClient.argtypes = [ct.c_void_p, ct.POINTER(POINT)]
         self.user.ScreenToClient.restype = ct.c_int32
+        self.user.GetCursorPos.argtypes = [ct.POINTER(POINT)]
+        self.user.GetCursorPos.restype = ct.c_int32
         self.user.GetWindowLongPtrW.argtypes = [ct.c_void_p, ct.c_int32]
         self.user.GetWindowLongPtrW.restype = ct.c_ssize_t
         self.user.SetWindowLongPtrW.argtypes = [ct.c_void_p, ct.c_int32, ct.c_ssize_t]
         self.user.SetWindowLongPtrW.restype = ct.c_ssize_t
+        self.user.IsZoomed.argtypes = [ct.c_void_p]; self.user.IsZoomed.restype = ct.c_int32
+        self.user.MonitorFromWindow.argtypes = [ct.c_void_p, ct.c_uint32]
+        self.user.MonitorFromWindow.restype = ct.c_void_p
+        self.user.GetMonitorInfoW.argtypes = [ct.c_void_p, ct.c_void_p]
+        self.user.GetMonitorInfoW.restype = ct.c_int32
+        self.user.SendMessageW.argtypes = [ct.c_void_p, ct.c_uint32, ct.c_size_t, ct.c_ssize_t]
+        self.user.SendMessageW.restype = ct.c_ssize_t
+        self.user.SetCapture.argtypes = [ct.c_void_p]; self.user.SetCapture.restype = ct.c_void_p
+        self.user.ReleaseCapture.argtypes = []; self.user.ReleaseCapture.restype = ct.c_int32
         self.user.SystemParametersInfoW.argtypes = [ct.c_uint32, ct.c_uint32, ct.c_void_p, ct.c_uint32]
         self.user.SystemParametersInfoW.restype = ct.c_int32
         self.user.GetSystemMetrics.argtypes = [ct.c_int32]; self.user.GetSystemMetrics.restype = ct.c_int32
@@ -132,6 +143,40 @@ class WinAPI:
     def place_behind(self,hwnd,front):
         flags=0x0001|0x0002|0x0010|0x0200  # keep geometry, activation and owner z-order
         return bool(self.user.SetWindowPos(hwnd,front,0,0,0,0,flags))
+
+    def enable_custom_frame(self, hwnd):
+        # Caption, thick frame, system menu and both caption commands are
+        # required by the system move/resize loop and Snap.
+        frame_styles = 0x00CF0000
+        style = self.user.GetWindowLongPtrW(hwnd, -16)
+        updated = (style & ~0x80000000) | frame_styles  # Replace WS_POPUP.
+        if style != updated:
+            self.user.SetWindowLongPtrW(hwnd, -16, updated)
+            self.user.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0037)
+
+    def fit_maximized_client(self, hwnd, rect_address):
+        if not self.user.IsZoomed(hwnd):
+            return
+        from ctypes.wintypes import RECT
+
+        class MonitorInfo(ct.Structure):
+            _fields_ = [('size', ct.c_uint32), ('bounds', RECT),
+                        ('work', RECT), ('flags', ct.c_uint32)]
+
+        info = MonitorInfo(ct.sizeof(MonitorInfo))
+        monitor = self.user.MonitorFromWindow(hwnd, 2)
+        if self.user.GetMonitorInfoW(monitor, ct.byref(info)):
+            rect = RECT.from_address(rect_address)
+            rect.left = max(rect.left, info.work.left)
+            rect.top = max(rect.top, info.work.top)
+            rect.right = min(rect.right, info.work.right)
+            rect.bottom = min(rect.bottom, info.work.bottom)
+
+    def toggle_maximized(self, hwnd):
+        # Use the same restore placement as the system's Snap and drag loop.
+        command = 0xF120 if self.user.IsZoomed(hwnd) else 0xF030
+        self.user.SendMessageW(hwnd, 0x0112, command, 0)
+
     def layered(self, hwnd):
         return bool(self.user.GetWindowLongPtrW(hwnd, -20) & 0x00080000)
     def set_layered(self, hwnd, enabled):
@@ -146,6 +191,13 @@ class WinAPI:
         if self.user.ScreenToClient(hwnd, ct.byref(point)):
             return point.x, point.y
         return None
+    def cursor_in_client(self, hwnd):
+        from ctypes.wintypes import POINT
+        point = POINT()
+        if self.user.GetCursorPos(ct.byref(point)) and self.user.ScreenToClient(hwnd, ct.byref(point)):
+            return point.x, point.y
+        return None
+
     def set(self, hwnd, attr, value):
         value = ct.c_int32(value)
         return int(self.dwm.DwmSetWindowAttribute(hwnd, attr, ct.byref(value), ct.sizeof(value)))

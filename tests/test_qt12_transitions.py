@@ -137,10 +137,14 @@ class VisualTransitionsQtTests(unittest.TestCase):
         self.assertEqual(text,e.toPlainText());self.assertEqual(undo,e.document().availableUndoSteps())
     def test_bloom_stale_result_ignored(self):
         e=self.edit('x=3');h=e.highlighter
-        self.assertFalse(h.set_spans(spans('x=2'),'x=2'));self.assertEqual(h.spans,{})
-    def test_bloom_edit_cancels_and_clears_ranges(self):
+        self.assertFalse(h.set_spans(spans('x=2'),'x=2'))
+        self.assertIsNone(e.document().firstBlock().userData())
+    def test_bloom_edit_cancels_and_keeps_ranges(self):
         e,h=self.bloom();e.insertPlainText('A');e.analysis_timer.stop()
-        self.assertEqual(h.bloom,1);self.assertEqual(h.spans,{});self.assertNotIn((id(h),b'bloom'),self.window.motion.active)
+        self.assertEqual(h.bloom,1)
+        self.assertTrue(e.document().firstBlock().layout().formats())
+        self.assertTrue(e.document().firstBlock().next().layout().formats())
+        self.assertNotIn((id(h),b'bloom'),self.window.motion.active)
     def test_bloom_large_buffer_does_not_animate(self):
         e=self.edit('x=2\n'*31000);h=e.highlighter;h.set_spans([[1,2,1,3,'number']],e.toPlainText())
         self.assertEqual(h.bloom,1);self.assertFalse(h._changed_spans)

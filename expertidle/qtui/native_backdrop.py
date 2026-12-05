@@ -119,8 +119,10 @@ class NativeBackdrop(QObject):
                 self.result = BackdropResult(self.settings.get('windows_backdrop', 'auto'), status='DISABLED', reason='docked_widget')
             elif self.native:
                 self.hwnd = int(self.widget.winId())
-                signature=(self.hwnd, self.widget.isWindow(), tuple(sorted((str(k),repr(v)) for k,v in self.settings.items())), T('base.panel'), T('base.white'), T('base.line'))
                 api = self.backend.api
+                if api is not None and getattr(self.widget, 'main_chrome', None) is not None:
+                    api.enable_custom_frame(self.hwnd)
+                signature=(self.hwnd, self.widget.isWindow(), tuple(sorted((str(k),repr(v)) for k,v in self.settings.items())), T('base.panel'), T('base.white'), T('base.line'))
                 if signature == self._last_signature:
                     wants_alpha = self.result.effective == 'transparent'
                     if not self.pixel_alpha or api is None or api.layered(self.hwnd) == wants_alpha:

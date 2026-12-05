@@ -94,9 +94,10 @@ class CaptionButton(QPushButton):
 
 
 class MainChrome(QWidget):
-    """ExpertIDLE title bar; system move/resize remain delegated to QWindow."""
+    """ExpertIDLE title bar with native system move and Snap support."""
     def __init__(self,window,motion):
         super().__init__(window);self.window=window;self.motion=motion
+        self.native_maximize_pressed = False
         self.setObjectName('expert_main_chrome');self.setFixedHeight(43)
         row=QHBoxLayout(self);row.setContentsMargins(12,8,9,6);row.setSpacing(9)
         mark=QLabel();mark.setPixmap(app_icon().pixmap(23,23));row.addWidget(mark)
@@ -123,7 +124,18 @@ class MainChrome(QWidget):
         self.title.setText('ExpertIDLE'+((' · '+parts[0]) if len(parts)>1 and parts[0]!='ExpertIDLE' else ''))
         self.title.setToolTip(self.title.text())
     def toggle_maximized(self):
-        self.window.showNormal() if self.window.isMaximized() else self.window.showMaximized()
+        backdrop = self.window._native_backdrop
+        if backdrop.hwnd and backdrop.backend.api is not None:
+            backdrop.backend.api.toggle_maximized(backdrop.hwnd)
+        elif self.window.isMaximized():
+            self.window.showNormal()
+        else:
+            self.window.showMaximized()
+    def maximize_contains(self, window_pos):
+        return self.maximize.rect().contains(self.maximize.mapFrom(self.window, window_pos))
+    def set_native_maximize_pressed(self, pressed):
+        self.native_maximize_pressed = pressed
+        self.motion.animate(self.maximize, b'pressLevel', float(pressed), 85 if pressed else 130)
     def eventFilter(self,obj,event):
         if obj is self.window and event.type()==QEvent.Type.WindowStateChange:
             maximized = self.window.isMaximized()
@@ -138,8 +150,7 @@ class MainChrome(QWidget):
             event.accept()
         elif event.button()==Qt.MouseButton.RightButton:
             menu=QMenu(self)
-            if self.window.isMaximized():menu.addAction('Восстановить',self.window.showNormal)
-            else:menu.addAction('Развернуть',self.window.showMaximized)
+            menu.addAction('Восстановить' if self.window.isMaximized() else 'Развернуть', self.toggle_maximized)
             menu.addAction('Свернуть',self.window.showMinimized);menu.addSeparator();menu.addAction('Закрыть',self.window.close)
             menu.exec(event.globalPosition().toPoint())
         else:super().mousePressEvent(event)

@@ -8,10 +8,16 @@ from __future__ import annotations
 import time
 from shiboken6 import isValid
 from PySide6.QtCore import Property, QEvent, QSignalBlocker
-from PySide6.QtGui import QColor, QTextCharFormat, QSyntaxHighlighter
+from PySide6.QtGui import QColor, QTextBlockUserData, QTextCharFormat, QSyntaxHighlighter
 from .theme_runtime import T
 from .design import blend
 from ..syntax import qt_offset
+
+
+class BlockSyntax(QTextBlockUserData):
+    def __init__(self, spans):
+        super().__init__()
+        self.spans = spans
 
 
 class Highlighter(QSyntaxHighlighter):
@@ -24,7 +30,6 @@ class Highlighter(QSyntaxHighlighter):
         super().__init__(document)
         self.motion = motion
         self.owner = owner
-        self.spans = {}
         self.formats = {}
         self._bloom = 1.
         self._changed_spans = {}
@@ -74,17 +79,11 @@ class Highlighter(QSyntaxHighlighter):
             self._rapid_until = now + .45
         self._last_edit = now
         self.finish_bloom()
-        # Cached ranges belong to the previous source. Remove them rather than
-        # applying old colors to new positions until analysis catches up.
-        if self.spans:
-            self.spans = {}
-            self.rehighlight()
 
     def set_spans(self, spans, source):
         if self.document().toPlainText() != source:
             return False
         self.finish_bloom()
-        if not spans and not self.spans:return True
         lines = source.split('\n'); updated = {}
         for sl, sc, el, ec, category in spans:
             if category not in self.formats or sl < 1:
@@ -95,19 +94,31 @@ class Highlighter(QSyntaxHighlighter):
                 end = max(start, min(len(text), ec if line == el else len(text)))
                 entry = (qt_offset(text, start), qt_offset(text, end) - qt_offset(text, start), category)
                 updated.setdefault(line - 1, []).append(entry)
-        if updated==self.spans:return True
-        changed = {number: set(entries) - set(self.spans.get(number, []))
-                   for number, entries in updated.items()}
-        changed = {number: entries for number, entries in changed.items() if entries}
-        self.spans = updated
-        if (self.allowed() and len(source) <= self.MAX_SOURCE and
-                len(changed) <= self.MAX_CHANGED_BLOCKS):
-            visible = self.visible_numbers()
-            self._changed_spans = {n: entries for n, entries in changed.items() if n in visible}
-        else:
+        changed = []
+        visible = self.visible_numbers() if self.allowed() and len(source) <= self.MAX_SOURCE else set()
+        block = self.document().begin()
+        while block.isValid():
+            number = block.blockNumber()
+            data = block.userData()
+            before = data.spans if data is not None else ()
+            after = tuple(updated.get(number, ()))
+            if before != after:
+                # Qt moves block data with the text when preceding lines change.
+                block.setUserData(BlockSyntax(after) if after else None)
+                changed.append(block)
+                if number in visible:
+                    added = set(after).difference(before)
+                    if added:
+                        self._changed_spans[number] = added
+            block = block.next()
+        if len(changed) > self.MAX_CHANGED_BLOCKS:
             self._changed_spans = {}
         self._bloom = 0. if self._changed_spans else 1.
-        self.rehighlight()
+        if len(changed) > self.MAX_CHANGED_BLOCKS:
+            self.rehighlight()
+        else:
+            for block in changed:
+                self.rehighlightBlock(block)
         if self._changed_spans:
             self.motion.animate(self, b'bloom', 1., 230)
         return True
@@ -151,9 +162,11 @@ class Highlighter(QSyntaxHighlighter):
         return super().eventFilter(obj, event)
 
     def highlightBlock(self, text):
-        number = self.currentBlock().blockNumber()
-        transitioning = self._changed_spans.get(number, set())
-        for start, length, category in self.spans.get(number, []):
+        data = self.currentBlockUserData()
+        if data is None:
+            return
+        transitioning = self._changed_spans.get(self.currentBlock().blockNumber(), ())
+        for start, length, category in data.spans:
             fmt = self.formats[category]
             if self._bloom < 1. and (start, length, category) in transitioning:
                 fmt = QTextCharFormat(fmt)

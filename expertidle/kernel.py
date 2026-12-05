@@ -1,6 +1,7 @@
 """Threaded process supervision. No GUI toolkit is imported by this module."""
 from __future__ import annotations
 import codecs
+from concurrent.futures import ThreadPoolExecutor
 import hmac
 import json
 import os
@@ -31,6 +32,7 @@ class Kernel:
         self.connection: socket.socket | None = None
         self.server: socket.socket | None = None
         self.lock = threading.Lock()
+        self.connection_lock = threading.Lock()
         self.state = "offline"
         self.eof_sent = False
         self.started_at = 0.0
@@ -46,6 +48,9 @@ class Kernel:
 
     def start(self, interpreter: str, cwd: Path) -> None:
         self.stop()
+        self._start(interpreter, cwd)
+
+    def _start(self, interpreter: str, cwd: Path) -> None:
         generation = self.generation
         token = secrets.token_hex(32)
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -76,7 +81,7 @@ class Kernel:
         launch(self._accept,(generation,server,token))
         for kind, stream in (("stdout", process.stdout), ("stderr", process.stderr)):
             launch(self._pipe,(generation,stream,kind))
-        launch(self._wait,(generation,process))
+        launch(self._wait,(generation,process,tuple(self.threads)))
 
     def _accept(self, generation, server, token):
         deadline = time.monotonic() + 10
@@ -96,10 +101,11 @@ class Kernel:
                         reader.close(); conn.close(); continue
                 except (OSError, ValueError):
                     reader.close(); conn.close(); continue
-                if generation != self.generation:
-                    reader.close(); conn.close(); return
                 conn.settimeout(None)
-                self.connection = conn
+                with self.connection_lock:
+                    if generation != self.generation:
+                        reader.close(); conn.close(); return
+                    self.connection = conn
                 hello.pop("token", None)
                 self._emit(generation, hello)
                 try:
@@ -141,12 +147,18 @@ class Kernel:
         finally:
             stream.close()
 
-    def _wait(self, generation, process):
+    def _wait(self, generation, process, readers):
         result = process.wait()
+        # Give the readers a chance to deliver the last traceback before exit.
+        # A child may still hold a pipe open, so this must have a deadline.
+        deadline = time.monotonic() + .5
+        for reader in readers:
+            reader.join(timeout=max(0, deadline - time.monotonic()))
         self._emit(generation, {"type": "exit", "code": result})
 
-    def drain(self, limit: int = 80) -> list[dict]:
+    def drain(self, limit: int = 80, output_limit: int | None = None) -> list[dict]:
         result = []
+        output_size = 0
         for _ in range(limit):
             try:
                 generation, event = self.events.get_nowait()
@@ -160,15 +172,23 @@ class Kernel:
                 elif event["type"] in {"exit", "error"}:
                     self.state = "offline"
                 result.append(event)
+                if event['type'] in {'stdout', 'stderr'} and output_limit is not None:
+                    output_size += len(event.get('text', ''))
+                    if output_size >= output_limit:
+                        break
         return result
 
     def send(self, command: dict) -> None:
-        if self.connection is None:
+        self._send(command)
+        if command.get("op") not in {"inspect", "namespace", "assist", "interrupt"}: self.state = "busy"
+
+    def _send(self, command: dict) -> None:
+        connection = self.connection
+        if connection is None:
             raise RuntimeError("Интерпретатор ещё не подключён.")
         raw = (json.dumps(command, ensure_ascii=False) + "\n").encode("utf-8")
         with self.lock:
-            self.connection.sendall(raw)
-        if command.get("op") not in {"inspect", "namespace", "assist", "interrupt"}: self.state = "busy"
+            connection.sendall(raw)
 
     def interrupt(self) -> bool:
         """Interrupt Python without throwing away the namespace.
@@ -201,10 +221,18 @@ class Kernel:
         self.eof_sent = True
 
     def stop(self) -> None:
-        self.generation += 1  # Readers from the previous worker cannot update the new session.
-        connection, server, process = self.connection, self.server, self.process
-        self.connection = self.server = self.process = None
+        with self.connection_lock:
+            self.generation += 1  # Readers from the previous worker cannot update the new session.
+            connection, server, process = self.connection, self.server, self.process
+            self.connection = self.server = self.process = None
         self.state = "offline"
+        for stream in (connection, server):
+            if stream is not None:
+                try:
+                    stream.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                stream.close()
         if process is not None:
             if getattr(process,'_expert_owner',None) is not None:
                 from .process_owner import finish_owned
@@ -232,13 +260,6 @@ class Kernel:
                     process.stdin.close()
                 except OSError:
                     pass
-        for stream in (connection, server):
-            if stream is not None:
-                try:
-                    stream.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-                stream.close()
         deadline=time.monotonic()+3
         for thread in self.threads:
             if thread is not threading.current_thread():thread.join(timeout=max(0,deadline-time.monotonic()))
@@ -248,3 +269,101 @@ class Kernel:
                 self.events.get_nowait()
             except queue.Empty:
                 break
+
+
+class BackgroundKernel:
+    """UI-side session handle. Blocking lifecycle and writes use separate lanes."""
+
+    def __init__(self):
+        self._kernel = Kernel()
+        self._lifecycle = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ExpertIDLE-session')
+        self._writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ExpertIDLE-input')
+        self._write_slots = threading.BoundedSemaphore(32)
+
+    @property
+    def state(self):
+        return self._kernel.state
+
+    @state.setter
+    def state(self, value):
+        self._kernel.state = value
+
+    @property
+    def process(self):
+        return self._kernel.process
+
+    @property
+    def threads(self):
+        return self._kernel.threads
+
+    def start(self, interpreter: str, cwd: Path):
+        self.stop()
+        self.state = 'starting'
+        self._lifecycle.submit(self._start, self._kernel, interpreter, cwd)
+
+    def _start(self, kernel, interpreter, cwd):
+        if kernel is not self._kernel:
+            return
+        try:
+            kernel._start(interpreter, cwd)
+        except (OSError, RuntimeError, ValueError) as exc:
+            kernel._emit(kernel.generation, {'type': 'error', 'text': f'Не удалось запустить Python: {exc}\n'})
+
+    def stop(self):
+        old = self._kernel
+        self._kernel = Kernel()
+        if old.state != 'offline' or old.process is not None:
+            self._lifecycle.submit(self._stop, old)
+
+    @staticmethod
+    def _stop(kernel):
+        try:
+            kernel.stop()
+        except (OSError, subprocess.SubprocessError):
+            # An already exited worker or a process-tree cleanup timeout must
+            # never prevent the next session from starting.
+            import logging
+            logging.getLogger(__name__).exception('Failed to finish the Python worker')
+
+    def close(self):
+        self.stop()
+        self._lifecycle.shutdown(wait=False)
+        self._writer.shutdown(wait=False)
+
+    def drain(self):
+        return self._kernel.drain(limit=32, output_limit=16_384)
+
+    def _write(self, method, *args):
+        if not self._write_slots.acquire(blocking=False):
+            raise RuntimeError('Очередь команд Python заполнена.')
+        kernel = self._kernel
+        generation = kernel.generation
+
+        def write():
+            try:
+                if kernel is self._kernel:
+                    method(*args)
+            except (OSError, RuntimeError, ValueError) as exc:
+                if kernel is self._kernel:
+                    kernel._emit(generation, {'type': 'write_error', 'text': f'{exc}\n'})
+            finally:
+                self._write_slots.release()
+
+        self._writer.submit(write)
+
+    def send(self, command):
+        self._write(self._kernel._send, command)
+        if command.get('op') not in {'inspect', 'namespace', 'assist', 'interrupt'}:
+            self.state = 'busy'
+
+    def interrupt(self):
+        if self.state not in ('busy', 'input') or self.process is None:
+            return False
+        self._write(self._kernel.interrupt)
+        return True
+
+    def write_input(self, text):
+        self._write(self._kernel.write_input, text)
+
+    def send_eof(self):
+        self._write(self._kernel.send_eof)

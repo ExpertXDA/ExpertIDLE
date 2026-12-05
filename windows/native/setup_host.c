@@ -36,7 +36,7 @@ static void embedded_cleanup(PW path,unsigned depth){
 }
 #endif
 #ifndef EID_VERSION
-#define EID_VERSION L"1.0.0"
+#define EID_VERSION L"1.0.1"
 #endif
 #ifndef EID_RUNTIME_MODE
 #define EID_RUNTIME_MODE 0

@@ -67,9 +67,9 @@ def capture(output, verify):
 
             assert hit_test(2, 2) == 13  # HTTOPLEFT
             assert hit_test(window.width() - 3, 60) == 11  # HTRIGHT
-            for button in (chrome.minimize, chrome.maximize, chrome.close_button):
+            for button, expected in ((chrome.minimize, 1), (chrome.maximize, 9), (chrome.close_button, 1)):
                 center = button.mapTo(window, button.rect().center())
-                assert hit_test(center.x(), center.y()) == 1  # HTCLIENT
+                assert hit_test(center.x(), center.y()) == expected
             QTest.mouseClick(chrome.minimize, Qt.MouseButton.LeftButton)
             assert window.isMinimized()
             window.showNormal()

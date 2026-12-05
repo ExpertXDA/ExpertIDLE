@@ -271,11 +271,24 @@ class Editor(QPlainTextEdit):
         for c in cursors:
             if text is not None:c.insertText(text)
             elif c.hasSelection():c.removeSelectedText()
-            elif delete<0:c.deletePreviousChar()
+            elif delete<0:
+                if not self.delete_indent(c):c.deletePreviousChar()
             elif delete>0:c.deleteChar()
         edit.endEditBlock()
         if cursors:self.setTextCursor(cursors[-1])
         self.update_selections()
+    def delete_indent(self, cursor):
+        if cursor.hasSelection():
+            return False
+        prefix = cursor.block().text()[:cursor.positionInBlock()]
+        if not prefix or prefix.strip(' \t'):
+            return False
+        spaces = len(prefix) - len(prefix.rstrip(' '))
+        width = self.settings.get('indent_width', 4)
+        count = (spaces - 1) % width + 1 if spaces else 1
+        cursor.setPosition(cursor.position() - count, QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+        return True
     def definition_at(self, position):
         from ..navigation import identifier_ranges
         if self._link_revision != self.revision:
@@ -680,6 +693,11 @@ class Editor(QPlainTextEdit):
             if self.textCursor().hasSelection() or unindent:self.transform_lines(lambda text:indent_text(text,unindent,self.settings.get('indent_width',4)))
             else:self.insertPlainText(' '*(self.settings.get('indent_width',4)-self.line_column()[1]%self.settings.get('indent_width',4)))
             return
+        if key == Qt.Key.Key_Backspace and not (ctrl or shift or alt):
+            cursor = self.textCursor()
+            if self.delete_indent(cursor):
+                self.setTextCursor(cursor)
+                return
         if key in (Qt.Key.Key_Return,Qt.Key.Key_Enter) and not ctrl and not shift:
             cursor=self.textCursor();source=self.toPlainText();prefix=source[:python_offset(source,cursor.position())]
             indent=next_indent(prefix,self.settings.get('indent_width',4))

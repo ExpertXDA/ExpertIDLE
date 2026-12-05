@@ -2,6 +2,7 @@
 from __future__ import annotations
 from .theme_runtime import T, TSS, theme_styles, theme_rgba
 import base64
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -41,7 +42,7 @@ from .panes import Palette, VariableTree, layout
 from .terminal import Terminal
 from ..documents import Document,selection_source,scan_project,comment_text
 from ..storage import Settings,TextFile,FileChangedError,config_directory
-from ..kernel import Kernel,default_interpreter
+from ..kernel import BackgroundKernel,default_interpreter
 from .workspace_session import WorkspaceSession
 from ..analysis_service import AnalysisService
 from ..gitservice import GitService
@@ -84,7 +85,7 @@ class Window(QMainWindow):
             self.main_chrome=MainChrome(self,self.motion);self.setMenuWidget(self.main_chrome)
         from .native_backdrop import attach
         attach(self,self.data,pixel_alpha=True)
-        self.kernel=Kernel();self.analysis=AnalysisService();self.git=GitService();self.debug=None
+        self.kernel=BackgroundKernel();self.analysis=AnalysisService();self.git=GitService();self.debug=None
         self.workbench=WorkbenchService();self.format_pending=None;self.history_dialog=None
         self._snippet_store=None;self.snippet_dialog=None
         self._code_actions=None;self._trace_history=None;self._algorithm_visualizer=None;self._test_explorer=None;self._environment_manager=None
@@ -115,7 +116,7 @@ class Window(QMainWindow):
         self.window_transition=WindowTransition(self)
         self.window_transition.prepare()
         self.setWindowTitle('ExpertIDLE')
-        self.setWindowIcon(app_icon());self.resize(1500,980);self.setMinimumSize(1000,680)
+        self.setWindowIcon(app_icon());self.resize(1500,980);self.setMinimumSize(420,270)
         self.setDockNestingEnabled(True)
         self.setDockOptions(QMainWindow.DockOption.AllowNestedDocks|QMainWindow.DockOption.AllowTabbedDocks|QMainWindow.DockOption.GroupedDragging|QMainWindow.DockOption.AnimatedDocks)
         self.setAnimated(not self.motion.reduced)
@@ -339,26 +340,57 @@ class Window(QMainWindow):
             self.resizeDocks([self.docks['project'],self.docks['variables']],
                              [190,240] if compact else [235,330],Qt.Orientation.Horizontal)
     def nativeEvent(self,event_type,message):
-        """Keep native Windows resize hit targets around the custom frame."""
+        """Expose the custom frame to the Windows move, resize and Snap loop."""
         if os.name=='nt' and self.windowFlags() & Qt.WindowType.FramelessWindowHint:
             import ctypes
             from ctypes import wintypes
             msg=wintypes.MSG.from_address(int(message))
-            if msg.message==0x0084 and not self.isMaximized(): # WM_NCHITTEST
-                controller = getattr(self, '_native_backdrop', None)
-                api = controller.backend.api if controller is not None else None
+            controller = getattr(self, '_native_backdrop', None)
+            api = controller.backend.api if controller is not None else None
+            if api is not None and msg.message == 0x0083 and msg.lParam:  # WM_NCCALCSIZE
+                api.fit_maximized_client(msg.hWnd, int(msg.lParam))
+                return True, 0
+            chrome = getattr(self, 'main_chrome', None)
+            if api is not None and chrome is not None:
+                # Windows still receives non-client hover for Snap Layouts.
+                # The actual click belongs to the custom button rectangle.
+                if msg.message == 0x00A1 and msg.wParam == 9:  # WM_NCLBUTTONDOWN, HTMAXBUTTON
+                    chrome.set_native_maximize_pressed(True)
+                    api.user.SetCapture(msg.hWnd)
+                    return True, 0
+                if chrome.native_maximize_pressed:
+                    if msg.message in (0x0202, 0x00A2):  # WM_LBUTTONUP / WM_NCLBUTTONUP
+                        chrome.set_native_maximize_pressed(False)
+                        api.user.ReleaseCapture()
+                        point = api.cursor_in_client(msg.hWnd)
+                        scale = self.devicePixelRatioF()
+                        if point is not None and chrome.maximize_contains(QPoint(*(int(v / scale) for v in point))):
+                            QTimer.singleShot(0, chrome.toggle_maximized)
+                        return True, 0
+                    if msg.message == 0x0215:  # WM_CAPTURECHANGED
+                        chrome.set_native_maximize_pressed(False)
+            if api is not None and msg.message == 0x0084:  # WM_NCHITTEST
                 raw = int(msg.lParam)
                 screen_x = ctypes.c_short(raw & 0xffff).value
                 screen_y = ctypes.c_short((raw >> 16) & 0xffff).value
-                point = api.client_point(msg.hWnd, screen_x, screen_y) if api is not None else None
+                point = api.client_point(msg.hWnd, screen_x, screen_y)
                 if point is not None:
                     scale = self.devicePixelRatioF()
                     x, y = point[0] / scale, point[1] / scale
-                    horizontal = -1 if x < 7 else 1 if x >= self.width() - 7 else 0
-                    vertical = -1 if y < 7 else 1 if y >= self.height() - 7 else 0
-                    hit = ((13, 12, 14), (10, 0, 11), (16, 15, 17))[vertical + 1][horizontal + 1]
-                    if hit:
-                        return True, hit
+                    if not self.isMaximized():
+                        horizontal = -1 if x < 7 else 1 if x >= self.width() - 7 else 0
+                        vertical = -1 if y < 7 else 1 if y >= self.height() - 7 else 0
+                        hit = ((13, 12, 14), (10, 0, 11), (16, 15, 17))[vertical + 1][horizontal + 1]
+                        if hit:
+                            return True, hit
+                    pos = QPoint(int(x), int(y))
+                    if chrome is not None and chrome.geometry().contains(pos):
+                        local = chrome.mapFrom(self, pos)
+                        if chrome.maximize_contains(pos):
+                            return True, 9  # HTMAXBUTTON shows the Windows 11 layout picker.
+                        if not (chrome.menu.geometry().contains(local) or chrome.controls.geometry().contains(local)):
+                            return True, 2  # HTCAPTION enables the OS drag-to-Snap gestures.
+                    return True, 1  # HTCLIENT keeps the remaining Qt controls interactive.
         return super().nativeEvent(event_type,message)
     def action(self,menu,title,shortcut,callback,keywords=''):
         action=QAction(title,self)
@@ -942,7 +974,7 @@ class Window(QMainWindow):
         if self._trace_history is not None:self._trace_history.cancel()
         if self._test_explorer is not None:self._test_explorer.cancel()
         if self._environment_manager is not None:self._environment_manager.stop()
-        self.pending_run=self.pending_console=None;self.kernel.stop();self.stop_debug();self.variables.clear();self.pending_inspection.clear();self.message('Выполнение остановлено.')
+        self.pending_run=self.pending_console=None;self.kernel.stop();self.stop_debug();self.variables.clear();self.pending_inspection.clear();self.message('Выполнение остановлено.', notify=False)
     def refresh_variables(self):
         if self.kernel.state=='ready':
             try:self.kernel.send({'op':'namespace'})
@@ -1303,30 +1335,12 @@ class Window(QMainWindow):
         finally:dialog.deleteLater()
 
     def poll(self):
-        for event in self.kernel.drain():
-            kind=event['type']
-            if kind=='hello':
-                self.console.status.setText('Python '+event['version']);self.console.status.setToolTip(event['executable']);self.python_button.setText('Python '+event['version']);self.python_button.updateGeometry()
-                command=self.pending_run or self.pending_console;self.pending_run=self.pending_console=None
-                if command:
-                    try:self.kernel.send(command)
-                    except (OSError,RuntimeError) as exc:self.error(exc)
-            elif kind in ('stdout','stderr','error'):self.console.output.append(event.get('text',''),kind)
-            elif kind=='assist':self.console.input.receive_assist(event)
-            elif kind=='namespace':self.pending_inspection.clear();self.variables.set_items(event.get('items',[]))
-            elif kind=='variables':
-                item=self.pending_inspection.pop(event.get('request'),None)
-                if item:self.variables.fill(item,event)
-            elif kind=='state':
-                if event['state']=='input':self.show_dock('console');self.console.input.setFocus()
-                elif event['state']=='ready' and not event.get('more'):
-                    elapsed=event.get('elapsed',0);self.message(f"{'Готово' if event.get('ok',True) else 'Ошибка выполнения'} • {elapsed:.3f} с",notify=False)
-                    self.run_button.finish(event.get('ok',True))
-                    self.execution_trace.result(event.get('ok',True))
-                    location=event.get('location') or {}
-                    if not event.get('ok',True) and location.get('path'):
-                        for editor in self.editors():
-                            if editor.model.file.path and str(editor.model.file.path)==location['path']:editor.pulse_error(location.get('line',1))
+        for kind, events in groupby(self.kernel.drain(), key=lambda event: event['type']):
+            if kind in ('stdout', 'stderr'):
+                self.console.output.append(''.join(event.get('text', '') for event in events), kind)
+            else:
+                for event in events:
+                    self.receive_kernel(event)
         if self.kernel.state!=self._last_kernel_state:
             self._last_kernel_state=self.kernel.state;self.console.set_state('input' if self.debug else self.kernel.state);self.run_button.set_busy(self.kernel.state in ('busy','starting') or self._trace_history is not None and self._trace_history.running)
             self.state_label.set_state(self.kernel.state,SESSION_LABELS.get(self.kernel.state,self.kernel.state))
@@ -1351,6 +1365,42 @@ class Window(QMainWindow):
         elif self.state_label.state=='recording':self.state_label.set_state(self.kernel.state,SESSION_LABELS.get(self.kernel.state,self.kernel.state))
         self.execution_trace.set_state('busy' if trace_running else 'debug-paused' if self.debug and self.debug_frame else 'debug-running' if self.debug else self.kernel.state)
         self.dpi_label.setText('')
+
+    def receive_kernel(self, event):
+        kind = event['type']
+        if kind=='hello':
+            self.console.status.setText('Python '+event['version']);self.console.status.setToolTip(event['executable']);self.python_button.setText('Python '+event['version']);self.python_button.updateGeometry()
+            command=self.pending_run or self.pending_console;self.pending_run=self.pending_console=None
+            if command:
+                try:self.kernel.send(command)
+                except (OSError,RuntimeError) as exc:self.error(exc)
+        elif kind in ('error', 'exit'):
+            self.kernel.state = 'offline'
+            self.pending_run = self.pending_console = None
+            code = event.get('code')
+            if kind == 'error' or code:
+                text = event.get('text') or f'Python аварийно завершился (код {code}).\n'
+                self.console.output.append(text, 'error')
+                self.message('Ошибка выполнения', notify=False)
+                self.run_button.finish(False)
+                self.execution_trace.result(False)
+        elif kind == 'write_error':
+            self.console.output.append(event.get('text', ''), 'error')
+        elif kind=='assist':self.console.input.receive_assist(event)
+        elif kind=='namespace':self.pending_inspection.clear();self.variables.set_items(event.get('items',[]))
+        elif kind=='variables':
+            item=self.pending_inspection.pop(event.get('request'),None)
+            if item:self.variables.fill(item,event)
+        elif kind=='state':
+            if event['state']=='input':self.show_dock('console');self.console.input.setFocus()
+            elif event['state']=='ready' and not event.get('more'):
+                elapsed=event.get('elapsed',0);self.message(f"{'Готово' if event.get('ok',True) else 'Ошибка выполнения'} • {elapsed:.3f} с",notify=False)
+                self.run_button.finish(event.get('ok',True))
+                self.execution_trace.result(event.get('ok',True))
+                location=event.get('location') or {}
+                if not event.get('ok',True) and location.get('path'):
+                    for editor in self.editors():
+                        if editor.model.file.path and str(editor.model.file.path)==location['path']:editor.pulse_error(location.get('line',1))
 
     def closeEvent(self,event):
         if self._closing:event.accept();return
@@ -1401,7 +1451,7 @@ class Window(QMainWindow):
             editor.minimap.dispose()
         self.motion.set_reduced(True)
         self.run_button.set_busy(False)
-        self.console.shutdown();self.kernel.stop();self.stop_debug();self.terminal.close_session();self.analysis.close();self.git.close()
+        self.console.shutdown();self.kernel.close();self.stop_debug();self.terminal.close_session();self.analysis.close();self.git.close()
         try:self.snapshots.close()
         except (OSError,TimeoutError):pass
         finally:
