@@ -19,6 +19,7 @@ PROJECT_FILES = (
     'licenses/GPL-3.0-only.txt', 'licenses/LGPL-3.0-only.txt',
     'requirements.txt', 'requirements-py315.txt', 'requirements-windows-managed.txt',
     'run.py', 'docs/INSTALLATION.md', 'docs/DEPENDENCIES.md',
+    'docs/CODE_SIGNING.md', 'docs/PRIVACY.md',
 )
 WINDOWS_RUNTIME = (
     'windows/ExpertIDLE.exe', 'windows/ExpertIDLE.SetupHost.exe',
@@ -30,6 +31,7 @@ WINDOWS_RUNTIME = (
 )
 DEVELOPER_FILES = (
     '.gitattributes', '.gitignore', 'CONTRIBUTING.md', 'SECURITY.md',
+    '.github/workflows/windows-release.yml', '.github/signpath/windows-installers.xml',
     'requirements-test.txt', 'bootstrap.py', 'diagnostics.py',
     'DIAGNOSTICS.cmd', 'INSTALL.cmd', 'RUN_TESTS.cmd', 'SETUP_ExpertIDLE.cmd',
     'START.sh', 'START_ExpertIDLE.cmd', 'VISUAL_CHECK.cmd', 'WINDOWS_VISUAL_CHECK.cmd',

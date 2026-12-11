@@ -1,17 +1,9 @@
-# Сообщения об уязвимостях
+# Report a security issue
 
-Свяжись с разработчиком ExpertX_DA через GitHub и договорись о приватном
-канале. Укажи версию ExpertIDLE, платформу, затронутую функцию и минимальный
-пример. В публичный Issue не прикладывай ключи, содержимое профиля,
-проекты и сохранённые записи с приватными данными.
+Contact ExpertX_DA on GitHub to arrange a private channel. Include the ExpertIDLE version, platform, affected feature, and a minimal example. Keep credentials, private projects, profile files, and recordings with private data out of public issues.
 
-Редактор не исполняет проект при его открытии. Явный запуск Python, тестов,
-терминала и Git-команд выполняется с правами текущего пользователя.
-Это не песочница. На Windows Stop закрывает Job Object, а на Linux общий
-subreaper с pidfd ожидает завершения отделившихся потомков. На других POSIX
-системах Stop ограничен best-effort очисткой группы процессов: код, который
-сам вызывает `setsid()` или daemonize, может продолжить работу, и его нужно
-завершить средствами операционной системы.
-Снимки восстановления и архивы Time Travel могут содержать исходный код
-и значения переменных. Локальные обновления устанавливай из доверенного
-источника.
+Opening a project indexes files. Python runs, tests, terminal commands, and Git commands run when explicitly requested and use your account's permissions. ExpertIDLE does not sandbox those commands.
+
+On Windows, Stop closes the Job Object. On Linux, a subreaper with pidfds waits for owned descendants to exit. Other POSIX systems use best-effort process-group cleanup. Code that calls `setsid()` or daemonizes may continue on those systems until the OS stops it.
+
+Recovery snapshots and Time Travel archives may contain source code and variable values. Install local updates from sources you trust. See the [privacy policy](docs/PRIVACY.md) and [code signing policy](docs/CODE_SIGNING.md).

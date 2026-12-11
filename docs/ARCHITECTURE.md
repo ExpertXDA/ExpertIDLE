@@ -1,44 +1,26 @@
-# Архитектура
+# Architecture
 
-## Запуск и рабочая сессия
+## Startup and the workspace
 
-Из исходников приложение стартует через `run.py`. В Windows установленный
-`ExpertIDLE.exe` загружает частный CPython через `Py_Main`. Служебный
-`windows/runtime_host.py` подключает окружение активной версии и передаёт
-ей аргументы. Qt управляется из основного потока.
+From source, `run.py` starts the application. On Windows, the installed `ExpertIDLE.exe` loads its private CPython runtime through `Py_Main`. `windows/runtime_host.py` selects the active release's environment and passes it the launch arguments. Qt runs on the main thread.
 
-Главное окно в `expertidle/qtui/window.py` связывает команды, вкладки,
-панели и сервисы. `WorkspaceSession` владеет таймерами снимков и связывает
-вкладки с восстановлением. При штатном выходе сессия дожидается записи
-черновиков до начала перехода закрытия. `RecoveryStore` проверяет снимки
-и хранит две генерации, `SnapshotService` записывает их последовательно.
-`documents.py` и `storage.py` отвечают за кодировки, конфликты с диском
-и атомарное сохранение.
+`expertidle/qtui/window.py` connects commands, tabs, panels, and services. `WorkspaceSession` schedules snapshots and restores tabs. On a clean exit it waits for the drafts to be written before the window's closing transition. `RecoveryStore` validates snapshots and keeps two generations, while `SnapshotService` writes them in order. `documents.py` and `storage.py` handle encodings, on-disk conflicts, and atomic saves.
 
-## Выполнение и инструменты
+## Execution and tools
 
-| Подсистема | Граница |
-|---|---|
-| Консоль Python | `kernel.py` запускает отдельный интерпретатор через `worker.py`. Служебные команды и пользовательский вывод передаются отдельно. |
-| Анализ | `analysis_service.py` и `analysis_worker.py` работают вне Qt. Ответы сопоставляются с текущей ревизией буфера. |
-| Терминал | `qtui/terminal.py` управляет панелью и отрисовкой видимых строк. `processes.py` подключает ConPTY или PTY, `terminal_screen.py` хранит ANSI-экран и прокрутку. |
-| Отладчик | `debugger.py` управляет debugpy через DAP. Пользовательская программа работает в отдельном процессе. |
-| Time Travel | `trace_recorder.py` записывает выполнение, `trace_service.py` отдаёт страницы событий и выбранный кадр. Перелистывание читает [запись](TRACE_FORMAT.md) без исполнения программы. |
-| Тесты, окружения, форматирование | Сервисы `test_service.py`, `environment_service.py` и `workbench_service.py` выполняют явные запросы через дочерние процессы. |
+| Subsystem | Boundary |
+| --- | --- |
+| Python console | `kernel.py` starts a separate interpreter through `worker.py`. Control messages and user output use separate channels. |
+| Analysis | `analysis_service.py` and `analysis_worker.py` run outside Qt. Responses are matched to the current buffer revision. |
+| Terminal | `qtui/terminal.py` manages the panel and renders visible lines. `processes.py` connects to ConPTY or PTY, and `terminal_screen.py` stores the ANSI screen and scrollback. |
+| Debugger | `debugger.py` controls debugpy through DAP. The target program runs in a separate process. |
+| Time Travel | `trace_recorder.py` records execution and `trace_service.py` serves event pages and selected frames. The viewer reads the [recording](TRACE_FORMAT.md). |
+| Tests, environments, and formatting | `test_service.py`, `environment_service.py`, and `workbench_service.py` execute explicit requests in child processes. |
 
-Окно передаёт в фоновые компоненты данные и получает результаты через очереди
-или Qt-сигналы. Оболочка, запись Time Travel, тестовый раннер и исполняющие
-процессы создаются по запросу. Открытие папки индексирует файлы, запуск
-проектного кода выполняется по команде пользователя.
+The window sends work to background components and receives results through queues or Qt signals. The terminal, execution workers, test runner, and Time Travel recorder start on demand. Opening a folder indexes files. Project code runs when you request it.
 
-## Хранение и обновление
+## Storage and updates
 
-Каталог `versions/` содержит версии приложения, `runtimes/` — их среды.
-`windows/install_worker.py` готовит новую версию. `distribution.py`
-проверяет пакет и атомарно переключает `current.json`. Обновление не пишет
-в буферы и проекты пользователя.
+`versions/` contains application releases and `runtimes/` contains their environments. `windows/install_worker.py` prepares a new version. `distribution.py` validates the package and switches `current.json` atomically. Updates preserve user buffers and project files.
 
-Открытые форматы описаны в [TRACE_FORMAT.md](TRACE_FORMAT.md) и
-[инструкции установки](INSTALLATION.md). [WORKER_PROTOCOL.md](WORKER_PROTOCOL.md)
-документирует внутренний протокол процессов. Python-модули приложения
-не предоставляют стабильный SDK для плагинов.
+See the [trace format](TRACE_FORMAT.md), [installation guide](INSTALLATION.md), and [worker protocol](WORKER_PROTOCOL.md) for format and process details.

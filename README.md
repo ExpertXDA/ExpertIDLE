@@ -1,21 +1,32 @@
 # ExpertIDLE
 
-Локальная IDE для Python на Qt. В одном окне есть редактор, интерактивная
-консоль, терминал, отладчик и Time Travel для просмотра записанного запуска.
+ExpertIDLE is a local Python IDE built with Qt. Its workspace includes a code editor, an interactive Python console, a terminal, a debugger, and Time Travel for inspecting recorded execution.
 
-Разработчик — **ExpertX_DA**. Текущая версия — **1.0.1**.
+Developed by **ExpertX_DA**. Licensed under [Apache 2.0](LICENSE.txt).
 
-## Установка
+## Install on Windows
 
-В [GitHub Releases](https://github.com/ExpertXDA/ExpertIDLE/releases/latest)
-есть два установщика для Windows x64. Offline содержит собственный
-CPython и зависимости. Online скачивает недостающее при установке. Установщики
-используют отдельную среду ExpertIDLE, поэтому предварительно устанавливать
-Python не требуется. Установщики выпуска 1.0.1 не подписаны.
-[Установка, обновление и откат](docs/INSTALLATION.md).
+Download an x64 installer from [GitHub Releases](https://github.com/ExpertXDA/ExpertIDLE/releases/latest).
 
-Для запуска из исходников на Python 3.11–3.14 создай виртуальное окружение и
-установи [зависимости](docs/DEPENDENCIES.md).
+| File | Use |
+| --- | --- |
+| `Setup-Offline.exe` | Installs with the bundled CPython and dependencies. |
+| `Setup-Online.exe` | Downloads missing runtime components during setup. |
+| `.eidupdate` | Updates an existing installation from the Help menu. |
+| `Sources.zip` and `SHA256.txt` | Source archive and checksums for the release assets. |
+
+Both installers manage a private runtime. A system-wide Python installation is optional. [Installation, updates, and rollback](docs/INSTALLATION.md)
+
+## Use the workspace
+
+- **F5** runs the current Python file with the selected interpreter.
+- **Ctrl+J** opens the Python console. **Ctrl+Enter** submits a multiline cell.
+- **Ctrl+F5** starts the debugger. The Debug menu can also record a run for Time Travel, where you can inspect steps, stack frames, and values.
+- **Ctrl+Shift+P** opens the command palette. **Ctrl+,** opens settings, including themes and reduced motion. **F1** opens help.
+
+ExpertIDLE stores unsaved buffers in a separate local recovery profile. When restoring a session it asks before reopening a path from that profile. You can reopen saved text as a draft. Use Save to write edits to the source file.
+
+## Run from source
 
 ```powershell
 py -3.13 -m venv .venv
@@ -23,34 +34,12 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe run.py examples/hello.py
 ```
 
-На Linux замени `py -3.13` на `python3`, а путь к интерпретатору на
-`.venv/bin/python`. Для экспериментального Python 3.15 есть отдельный
-`requirements-py315.txt`. Статус платформенных проверок — в [матрице](docs/ACCEPTANCE.md).
+On Linux, use `python3` to create the environment and run `.venv/bin/python`. The source configuration supports CPython 3.11–3.14 and has a separate experimental [3.15 requirements file](requirements-py315.txt). [Dependencies and licenses](docs/DEPENDENCIES.md)
 
-## Первый запуск
+## Development
 
-- **F5** запускает открытый файл в выбранном интерпретаторе. Его можно сменить
-  в меню «Запуск → Выбрать интерпретатор…».
-- **Ctrl+J** открывает консоль Python. **Ctrl+Enter** отправляет многострочную
-  команду. Системная оболочка открывается через «Вид → Терминал».
-- **Ctrl+F5** запускает пошаговую отладку. Для просмотра завершившегося запуска
-  используй «Отладка → Записать выполнение…» и панель «Вид → История выполнения».
-  Time Travel показывает шаги, стек и значения. Код при перелистывании
-  не запускается повторно.
-- **Ctrl+Shift+P** открывает палитру команд, **Ctrl+,** — настройки, **F1** —
-  встроенную справку. Интенсивность и отдельные эффекты можно менять в разделе
-  «Анимации».
+[Build and contribution guide](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Acceptance checks](docs/ACCEPTANCE.md) · [Changelog](CHANGELOG.md)
 
-При выходе с черновиками IDE сохраняет вкладки и несохранённый код в отдельном
-профиле. При восстановлении IDE запрашивает подтверждение доступа к сохранённым
-путям. Если отказать, текст из снимка можно открыть как отдельный черновик.
-Исходный файл меняется по явной команде сохранения.
+## Code signing policy
 
-## Для разработчиков
-
-[Архитектура](docs/ARCHITECTURE.md) · [Сборка и проверки](CONTRIBUTING.md) ·
-[Формат записей Time Travel](docs/TRACE_FORMAT.md) · [История версий](CHANGELOG.md)
-
-Исходники ExpertIDLE распространяются под [Apache-2.0](LICENSE.txt).
-Авторство и обязательные уведомления указаны в [NOTICE](NOTICE).
-Сторонние компоненты сохраняют свои лицензии.
+See the [code signing policy](docs/CODE_SIGNING.md) and [privacy policy](docs/PRIVACY.md). Project credits are in [NOTICE](NOTICE). Bundled dependencies retain their own licenses.

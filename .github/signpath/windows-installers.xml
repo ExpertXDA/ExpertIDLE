@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="ExpertIDLE-${version}-Setup-Offline.exe" product-name="ExpertIDLE" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ExpertIDLE-${version}-Setup-Online.exe" product-name="ExpertIDLE" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
